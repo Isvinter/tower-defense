@@ -1,0 +1,19 @@
+# Unreal generates these in projects and plugins.
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# Local editor settings and generated project files
+.vs/
+.vscode/
+.idea/
+.cache/clangd/
+*.sln
+*.slnx
+*.vcxproj*
+*.code-workspace
+compile_commands.json
+
+# Local Python cache
+__pycache__/

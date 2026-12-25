@@ -1,0 +1,202 @@
+# NACHTSCHICHT · Technischer Entwurf
+
+**Arbeitsstand 0.4 · 25. Dezember 2026**
+
+[Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
+
+## Erste spielbare Fassung
+
+**Kann ich mich auf meine Feuerstellungen verlassen, während ich am Gegenhang eine Probe nehme?** Die erste Karte `L_Rampe` bildet das Gelände für diesen Versuch ab. Kern, Messpunkt und vier orange Bauplätze sind Platzhalter. Die Spielregeln und Werte im Entwurf sind noch zu erproben.
+
+### Die Karte aus einfachen Körpern
+
+Ein Tal führt hinter einer Felsrippe zu einer Rampe. Am oberen Ende steht der Kern hinter einem vorplatzierten, zerstörbaren Mauerstück. Dieser Engpass heißt auf der Testkarte „Tor“. Vom Kern führt ein separater Fußweg zum Messpunkt. Die Kamera blickt von schräg oben auf die Rampe. Vom Messpunkt aus bleibt die Stellung sichtbar. Erst die Höhe und die Felsrippe testen, dann die Kamera drehbar machen.
+
+| Platz | Soll sehen | Soll verdeckt sein |
+|---|---|---|
+| A · Oberkante | Fernen Zulauf | Fuß der eigenen Klippe |
+| B · Oberkante gegenüber | Rampenmitte und Klippenfuß | Teil des Zulaufs hinter der Felsrippe |
+| C · Tal | Nahbereich hinter der Felsrippe | Kuppe der Rampe |
+| D · Tor | Letzten Abschnitt vor der Mauer | Fernen Zulauf |
+
+Die drei Schlüsselpunkte für den ersten Test sind der ferne Zulauf, der Klippenfuß und das Tor. Die Vorschau zeigt auch bei leerer Karte, welche dieser Stellen eine Kanone erreichen würde. Der Pilot soll vom Kern aus in ungefähr 10–15 Sekunden am Messpunkt sein. Eine Rettung nach dem Scan braucht einen entsprechend langen Anmarsch der letzten Gegner.
+
+### Wer entscheidet was?
+
+| Baustein | Verantwortung im ersten Versuch |
+|---|---|
+| Rundensteuerung | Hält die aktuelle Phase, die zwei gewählten Plätze, die Uhr und das Ergebnis. Startet die Läufer nach einer festen Liste. |
+| Pilot | Bewegt sich relativ zur Kamera, zielt, schießt, springt und scannt. Eine einfache Figur mit erkennbarem Waffenarm genügt. |
+| Route und Läufer | Die Route enthält Wegpunkte und Streckenlängen. Ein Läufer folgt ihnen, hält an der intakten Mauer und greift danach den Kern an. |
+| Turm und Bauplatz | Ein Platz liefert die Position des Geschützrohrs. Der Turm wählt das am weitesten vorgerückte erreichbare Ziel. Bei Gleichstand entscheidet die Reihenfolge der Läufer. |
+| Mauer und Kern | Verwalten Trefferpunkte und melden ihre Zerstörung genau einmal. Eine zerstörte Mauer sperrt weder Weg noch Beschuss. |
+| Anzeige | Liest Kernzustand, verbliebene Läufer, Scanfortschritt und Ergebnis. Sie ändert keine Spielregeln. |
+
+**Gemeinsame Sichtprüfung.** Von der Rohrmündung aus Entfernung zum Zielpunkt prüfen. Dann einen geraden Strahl zur Körpermitte schicken. Fels und feste Bauteile blockieren ihn. Die Vorschau verwendet dieselbe Prüfung an Punkten entlang der Route in Höhe der Läufermitte. Der erste Versuch ignoriert gegenseitige Deckung zwischen Läufern. Die spätere Elite mit Schild benötigt eine eigene Deckungsregel.
+
+**Grenze des ersten Versuchs.** Zwei identische Maschinenkanonentürme sofort auf vier vorgegebenen Plätzen aufstellen. Strom, Magazine und Material stehen für diesen Versuch ausreichend bereit. Die Mauer steht vor Beginn. Die Läufer greifen den Piloten auf dem Seitenpfad noch nicht an. Treffer wirken sofort. Für die ersten Versuche genügen Blueprints, wenige Werte an einer Stelle und ein Neuladen der Testkarte für den Neustart.
+
+### Rundenablauf
+
+1. **Planung.** Zwei verschiedene Plätze auswählen. Bis zum Start bleiben die Läufer und beide Uhren angehalten.
+2. **Angriff.** Ein Startsignal aktiviert die vorgegebene Welle und das 60-Sekunden-Fenster für die Probe. Für die erste Abstimmung zwölf Läufer mit je drei Sekunden Abstand testen. Der erste erscheint sofort, der letzte nach 33 Sekunden. Der Messpunkt verlangt drei zusammenhängende Sekunden im Radius. Ein Verlassen vor Abschluss setzt nur den laufenden Scan zurück.
+3. **Auswertung.** Zuerst Kernschaden und Scanabschluss des aktuellen Schritts verbuchen. Ein zerstörter Kern hat Vorrang. Ein bei Sekunde 60 abgeschlossener Scan zählt. Ohne Probe nach Ablauf des Fensters endet der Versuch erfolglos. Mit Probe läuft der Kampf weiter, bis auch der letzte angekündigte Läufer erschienen und besiegt ist. Ist die Welle früher besiegt, bleibt der Messpunkt bis zum Ablauf aktiv.
+4. **Neustart.** Wieder zur Platzwahl mit voller Mauer, intaktem Kern, leerer Gegnerliste und zurückgesetztem Scanner. Keine alten Schüsse oder zeitversetzten Gegnerstarts übernehmen.
+
+### Vergleich mit sechs Aufstellungen
+
+Zuerst jede Kombination ohne Schüsse des Piloten spielen, dabei immer denselben Weg zum Messpunkt nehmen. Für die zweite Runde eine knappe Niederlage mit persönlichem Eingreifen wiederholen. Die Tabelle ist ein leeres Protokoll für eine Spieltestrunde.
+
+| Plätze | Probe nach Sekunden | Erste Bresche nach Sekunden | Restleben des Kerns | Was kam durch? |
+|---|---|---|---|---|
+| AB | — | — | — | — |
+| AC | — | — | — | — |
+| AD | — | — | — | — |
+| BC | — | — | — | — |
+| BD | — | — | — | — |
+| CD | — | — | — | — |
+
+Wenn alle sechs Aufstellungen gewinnen, zuerst die tatsächlich beschossenen Abschnitte vergleichen. Bei identischen Feuerbereichen Felsen und Plätze verschieben. Bei klar unterschiedlichen Bereichen die Welle schrittweise verdichten. Bei sechs Niederlagen prüfen, ob der Turm freie Ziele erkennt und die Mauer lange genug hält. Pro Vergleich nur eine Variable ändern.
+
+## Ausbau nach dem ersten Spieltest
+
+| Ab Meilenstein | Technische Entscheidung | Prüffall |
+|---|---|---|
+| 2 · Befestigung | Pro Terrasse Rasterkoordinaten plus Ebenenkennung speichern. Bauplatz reservieren und Route blockieren sind zwei getrennte Zustände. | Ein Hologramm lässt Läufer durch. Erst mit dem fertigen Segment ändern sich Vorschau und Weg. |
+| 2 · Wege | Zunächst zwei bekannte Wege anhand von Laufzeit und erwarteter Durchbruchsdauer vergleichen. Nach Fertigstellung oder Zerstörung betroffene Wegabschnitte neu bewerten. | Bei geschlossener Mauer greift der Läufer eine erreichbare Blockade an. Er bleibt nicht am letzten Wegpunkt stehen. |
+| 3 · Außenposten | Lager, Leitungen und Fracht über beständige Kennungen verbinden. Mengen bei Abfahrt aus dem Lager in die Fahrt übertragen und bei Ankunft genau einmal gutschreiben. | Eine Fahrt mit acht Erz speichern und laden. Zielbestand, Ursprung und Fracht ergeben zusammen weiterhin acht Erz, solange keine Produktion läuft. |
+| 4 · Versorgung | Nach Leitungsbruch zusammenhängende Netzteile ermitteln. Je Teil Erzeugung, priorisierte Verbraucher und lokale Reserve berechnen. | Der Akku am Pumpgrund liefert bei 3 kWh und 120 kW rechnerisch 90 Sekunden Strom. Ein abgetrenntes Netz kann keine entfernte Reserve nutzen. |
+| 5 · Demo | Kalender, Freischaltungen und Forschungsaufträge unabhängig von der Benutzeroberfläche speichern. | Stufe II bleibt nach Unterbrechung der ersten Erzlieferstrecke verfügbar. |
+
+<a id="linux-check"></a>
+
+## Linux-Prüfung vom 25. Dezember 2026
+
+| Bereich | Ergebnis |
+|---|---|
+| Installation | Unreal Engine 5.9.0, Build 61469031, vorkompiliertes Paket unter `~/UnrealEngine`, in `Install.ini` als `UE_5.9` registriert. Ubuntu 26.04.1 LTS, x86-64. |
+| Grafik | Erster grafischer Spieltest auf `L_Rampe` im Editor mit RTX 5090, Treiber 615.71.09 und Vulkan SM6. Raytracing war im Projekt deaktiviert (`r.RayTracing=0`). Der Test mit freier Kamera lief subjektiv sehr flüssig. Bildzeiten und Leistung unter Gegnerlast wurden noch nicht gemessen. |
+| Werkzeuge | Linux-SDK v26 mit Clang 20.1.8 und .NET SDK 10.0.203 aus dem Engine-Paket. Git 2.53.0 und Git LFS 3.7.1 sind vorhanden. |
+| C++ und Blueprint | `NachtschichtEditor Linux Development` kompiliert. Der Editor lädt das Modul und die Karte. Der Spielmodus mit `-game` startet auf `L_Rampe` und verwendet `BP_NachtschichtGameMode`, abgeleitet von `ANachtschichtGameMode`. |
+| Karte | Unreal meldet beim Map Check 0 Fehler und 0 Warnungen. Geprüft wurden die Höhen der Rampe und des Stegs sowie zwei Sichtlinien. Die Felsrippe blockiert einen Schuss quer durchs Tal. Ein Strahl vom Rand des Messpunkts erreicht den Kern. |
+| Linux-Spielziel | Development-Build der Vorlage kompiliert und verlinkt. Für generierte Engine-Dateien war wegen des Schreibschutzes der Prüfumgebung eine temporäre Arbeitskopie nötig. Das Verpacken und Starten eines eigenständigen Spiels steht aus. |
+
+**Editor auf Englisch umstellen.** Bei geschlossenem Editor einmal `python3 ~/Coding/tower-defense/tools/ue-english.py` ausführen. Das [Hilfsskript](tools/ue-english.py) sichert die vorhandene `EditorSettings.ini` und setzt Sprache und Gebietsschema für Unreal Editor 5.9 auf `en-US`. Ubuntu bleibt unverändert. Im isolierten Test hat der Editor die Einstellungen beim nächsten Start aus der Datei übernommen. Alle 434 Starttests bestanden. Für einen einzelnen Start genügt der Parameter `-culture=en-US`.
+
+**C++ unter Linux.** G++ 15.2 und Ubuntu Clang 21.1.8 haben jeweils ein kleines C++20-Programm übersetzt und ausgeführt. In dieser Shell verweist `clang++` zunächst auf die Swift-Toolchain. Unreal verwendet beim Build sein eigenes Clang 20.1.8. Die Systemvorgabe kann bleiben.
+
+**Kompilieren und starten.** Nach einem frischen Klon oder Änderungen am C++-Code bei geschlossenem Editor ausführen. Für einen normalen Start genügt der [Startbefehl in der Roadmap](ROADMAP.md).
+
+```bash
+project="$HOME/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject"
+"$HOME/UnrealEngine/Engine/Build/BatchFiles/Linux/Build.sh" NachtschichtEditor Linux Development -Project="$project" &&
+"$HOME/UnrealEngine/Engine/Binaries/Linux/UnrealEditor" "$project" -culture=en-US
+```
+
+**Geländetest wiederholen.** Der [Prüflauf](tools/check-ramp.py) startet im Editor auf der Standardkarte und beendet den Editor anschließend. Die Messpunkte sind in Zentimetern angegeben. Bei einer beabsichtigten Änderung des Streckenverlaufs die Koordinaten im Test mit anpassen.
+
+```bash
+cd ~/Coding/tower-defense &&
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor "$PWD/Nachtschicht/Nachtschicht.uproject" \
+  -nullrhi -unattended -nosound -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities \
+  -ExecutePythonScript="$PWD/tools/check-ramp.py" -stdout
+```
+
+In der Prüfumgebung liefen die Builds mit `-NoUBA` und der Editor mit einem temporären lokalen Cache. Die Sandbox sperrt Netzwerkdienste und den GPU-Zugriff. Auf dem Entwicklungsrechner lief auch der anschließende grafische Test mit Pilot und Verfolgerkamera sehr flüssig. Steuerung und Erscheinungsbild des Exoskeletts überzeugten im ersten Spieltest. Die Zoomgrenzen bleiben bis zum Test im Kampf vorläufig.
+
+### Pilot und Kamera · Schritt 1b
+
+[ANachtschichtPilot](Nachtschicht/Source/Nachtschicht/NachtschichtPilot.cpp) ist der Standardcharakter von `BP_NachtschichtGameMode`. Die Eingaben liegen im [Mapping-Kontext IMC_Pilot](Nachtschicht/Content/Input). WASD bewegt den Piloten entlang der Kameraachsen. Beim Laufen dreht sich der Anzug in Bewegungsrichtung. Die Perspektivkamera blickt 50° nach unten, hat 36° horizontalen Bildwinkel und folgt leicht verzögert. Das Mausrad ändert den Abstand zwischen 18 und 220 Metern. Startabstand sind 61 Meter.
+
+Das [Exoskelett](Nachtschicht/Source/Nachtschicht/Exosuit.cpp) besteht aus beweglichen Grundkörpern. Der Schritt folgt der Laufgeschwindigkeit. Greifer und Kanone zeigen die Ausrichtung an. Die Kollision übernimmt eine 3,50 m hohe Kapsel mit 92 cm Radius. Der Pilot läuft bis zu 5,6 m/s und kann 65 cm hohe Stufen überwinden. Die Karte setzt `Kill Z` auf −600 cm. Darunter kehrt der Pilot zum Startpunkt zurück.
+
+**Automatischer Laufversuch.** [Nachtschicht.Pilot.Route](Nachtschicht/Source/Nachtschicht/Tests/PilotTest.cpp) simuliert WASD und Mausrad in einer eigenen Spielsitzung. Der Test prüft den Weg über beide Stegabschnitte und zurück, Kameradämpfung, Zoom, Sturz, Rampenaufstieg und die Kollision am Kern. Beim maximalen Herauszoomen liegen Kern und Rampenkuppe vom Messpunkt aus im berechneten 16:9-Bildausschnitt. Beide Sichtstrahlen sind frei.
+
+| Simulationsschritte pro Sekunde | Hinweg | Hin- und Rückweg |
+|---|---|---|
+| 30 | 11,97 s | 23,93 s |
+| 60 | 11,98 s | 23,97 s |
+| 120 | 11,99 s | 24,01 s |
+
+Alle drei Durchläufe bestanden ohne Grafikausgabe. Die Zeiten beziehen sich auf die simulierte Spielzeit. Zum Wiederholen nach dem Editor-Build im Terminal ausführen.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -nullrhi -unattended -nosound -UseFixedTimeStep -fps=60 -stdout \
+  -ExecCmds="Automation RunTests Nachtschicht.Pilot.Route;Quit"
+```
+
+### Speicheraufteilung
+
+| Ort | Empfohlener Inhalt |
+|---|---|
+| System-NVMe, Samsung 990 PRO | Engine, aktiver Projektordner einschließlich `Content`, `Source`, `Intermediate` und `Binaries`. Lokaler Zen-Cache zunächst am Standardort. Bei der Prüfung waren noch rund 91 GiB frei. |
+| `/mnt/data_ssd/Unreal/SourceAssets` | Große Quelldateien vor dem Import, etwa Blender-Dateien, hochauflösende Texturen und Referenzmaterial. Für spätere Reimporte den Pfad stabil halten. |
+| `/mnt/data_ssd/Unreal/Builds` | Ausgabeordner für verpackte Testversionen. Die ADATA SE920 hat rund 2,5 TiB frei und ist aktuell mit 5 Gbit/s per USB verbunden. Das ist die ausgehandelte Verbindungsgeschwindigkeit. Der tatsächliche Datendurchsatz wurde nicht gemessen. |
+
+**Option bei Platzmangel.** Der [lokale Zen-Speicher](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-zen-storage-server-as-cooked-output-store-for-unreal-engine) unter `~/.config/Epic/UnrealEngine/Common/Zen/Data` belegte bei der Prüfung erst 279 MiB. Bei Wachstum kann er auch auf die zweite SSD. Alle Unreal-Instanzen vorher schließen. Prüfen, dass `/mnt/data_ssd` eingehängt und beschreibbar ist. Für einen Teststart `-ZenDataPath=/mnt/data_ssd/Unreal/Zen/Data` an den Editoraufruf anhängen. Zen ist ein gemeinsam genutzter Dienst. Den gewählten Pfad und den Status von `ZenLocal` im Startprotokoll prüfen. Der neue Cache muss sich erst füllen. Die SSD während der Nutzung angeschlossen lassen. Für den Standardpfad wieder ohne den Parameter starten.
+
+Diese Pfade sind Vorschläge. Bei der Prüfung wurden keine Daten auf die zweite SSD verlagert und keine globalen Einstellungen geändert.
+
+## Linux-Projekt und Versionsverwaltung
+
+Das Projekt liegt unter `~/Coding/tower-defense/Nachtschicht`. Die Versionsgeschichte umfasst auch Entwurf, Roadmap und Werkzeuge im übergeordneten Repository.
+
+- Projektdatei, Quellcode, Konfiguration, Karten und verwendete Inhalte gemeinsam sichern. Generierte Builds, temporäre Dateien und lokale Caches außerhalb der Versionsgeschichte halten.
+- [Git LFS](.gitattributes) verwaltet Unreal-Assets (`.uasset`) und Karten (`.umap`). Vor dem Ausbau der Welt die erste Karte aus einem frischen Klon öffnen.
+- Nach einem spielbaren Zwischenstand festhalten, welche Karte startet und welcher Test gelang. Eine separate Sicherung der Projektdateien schützt zusätzlich vor Verlust des Arbeitslaufwerks.
+
+### Git und Git LFS
+
+Das lokale Repository verwendet `main` als Hauptbranch und [Isvinter/tower-defense](https://github.com/Isvinter/tower-defense) als `origin`. Für den Wiederherstellungstest wurde das Projekt in einem temporären lokalen Repository versioniert und frisch geklont. Git LFS stellte die Karte, den GameMode-Blueprint und sechs Materialinstanzen wieder her. `git lfs fsck`, Neuaufbau und Geometrietest waren erfolgreich.
+
+## Plattform und Werkzeuge
+
+**Unreal Engine 5.9 unter Linux** ist für diese Zielsetzung meine erste Wahl. Epic hat [5.9 am 10. Dezember 2026 veröffentlicht](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available?lang=en). Der [Linux Quickstart](https://dev.epicgames.com/documentation/en-us/unreal-engine/linux-development-quickstart-for-unreal-engine) beschreibt vorkompilierte Pakete und den Eigenbau. Zum Lernen würde ich das vorkompilierte Paket und ein C++-Projekt mit Blueprints verwenden.
+
+Der vorgesehene Entwicklungsrechner mit Ryzen 9 7950X3D, 64 GB RAM, RTX 5090 und NVMe bietet gegenüber [Epics empfohlenen Linux-Spezifikationen](https://dev.epicgames.com/documentation/unreal-engine/linux-development-requirements-for-unreal-engine?lang=en-US) reichlich Spielraum. Epic dokumentiert [Lumen mit Hardware-Raytracing auf Linux über Vulkan](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine?application_version=5.9). Dafür Shader Model 6 und den installierten Grafiktreiber prüfen. Die Zielhardware der Spieler und die erreichbare Bildrate sind offen.
+
+| Bereich | Vorschlag |
+|---|---|
+| Blueprints | Kamera, Eingaben, erste Kanone, Bauvorschau und Wellenablauf visuell zusammenstellen. Einen kleinen Ablauf komplett zum Laufen bringen. |
+| C++ | Wenn die Regeln feststehen, wiederverwendbare Logik für Schadensberechnung, Zielsuche, Vorräte und Fracht auslagern. Werte für Kosten und Reichweiten im Editor änderbar lassen. |
+| Python | Später für Importe, Datenprüfung und Hilfen im Editor einsetzen. [Epics Python-Integration](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python) steht nur im Editor zur Verfügung. |
+| Wege und Höhe | Im ersten Versuch feste Wegpunkte. Erst mit veränderbaren Mauern Alternativwege und angreifbare Blockaden modellieren. Die Vorschau muss dieselben Regeln wie die Gegner verwenden. |
+| Produktion | Pro Verbindung Frachtmenge, Kapazität und Ankunftszeit speichern. Sichtbare Kisten und Gondeln stellen diesen Zustand dar. Für den Transport braucht es keine Physiksimulation jeder einzelnen Erzladung. |
+| Fauna im Spielstand | Nestzustand, gesicherte Flächen, ausgerückte Gruppen, erreichte Industriemeilensteine, angekündigte Erstbegegnungen und Ausgang der Bossnacht dauerhaft speichern. |
+| Dauerhafte Welt | Während eines Stromausfalls, eines Bauauftrags und einer Gondelfahrt speichern. Nach dem Laden müssen Fracht, Vorräte, Magazine, Akkuladung, Prioritäten, Anzugmodule, Baufortschritt, reserviertes Material, Trassen, freigeschaltete Wege und angekündigte Wellen erhalten sein. |
+
+### Einzelspieler und eine mögliche spätere Koop-Version
+
+Die erste Fassung soll vollständig lokal spielbar sein, einschließlich freier Planungspause, Zeitbeschleunigung und eigenem Spielstand. Für eine mögliche spätere Koop-Version reichen zunächst drei Entscheidungen im Programmaufbau.
+
+- Die Welt speichert Basis, Stationen, Forschung, Probenarchiv und Schwierigkeitsgrad. Beim Piloten liegen Charakterlevel, persönliche Ausrüstung und Position.
+- Bau-, Forschungs- und Ausrüstungsbefehle nennen den handelnden Piloten und das Ziel. Die Spielsimulation prüft Kosten und Voraussetzungen an einer Stelle. Die Oberfläche zeigt das Ergebnis an.
+- Kamera, Eingaben und geöffnete Menüs gehören zur lokalen Ansicht. Ein laufender Auftrag bleibt erhalten, wenn der Spieler das Menü schließt oder die Kamera wechselt.
+
+Netzwerkcode, Sitzungsverwaltung und Synchronisation sind für die erste Fassung ausgeklammert. Vor einer Koop-Entwicklung müssen insbesondere Zeitsteuerung, Rechte an gemeinsamen Vorräten und das Verhalten beim Beitritt geklärt werden. Die Trennung erleichtert den späteren Umbau, garantiert aber keinen einfachen Wechsel.
+
+### Große Welt und entfernte Außenposten
+
+Für die Geländedetails bietet Unreal mit dem [PCG-Werkzeugkasten](https://dev.epicgames.com/documentation/unreal-engine/procedural-content-generation-framework-node-reference-in-unreal-engine) Funktionen zum Verteilen und Filtern von Objekten. Für die erste Rampe genügt Handarbeit. Sobald die begehbare Welt wächst, kann [World Partition](https://dev.epicgames.com/documentation/en-us/unreal-engine/world-settings-in-unreal-engine) entfernte Teile der Karte entladen. Der Zustand von Anlagen, Waren und Gefechten muss unabhängig von der geladenen Grafik erhalten bleiben.
+
+**Kontrollversuch.** Dieselbe Welle einmal vor Ort beobachten und einmal während einer Expedition fern der Basis laufen lassen. Bei identischen Befehlen und gleichem Zufallsstart müssen dieselben Verteidigungslinien halten oder fallen. Auch bei einer Kamerafahrt mitten im Angriff dürfen Gegner, Fracht und Drohnenreserven weder verschwinden noch doppelt erscheinen.
+
+### Wie viele Gegner sind möglich?
+
+EXOR beschreibt in seinem [Technikbericht vom 2. Dezember 2020](https://store.steampowered.com/news/posts/?appids=780310&enddate=1610551831&feed=steam_community_announcements) einen Benchmark von *The Riftbreaker* mit etwa 6.000 angreifenden Kreaturen in der hauseigenen Engine. Die Zahl der im selben Bild sichtbaren Tiere bleibt darin offen. Für unser Spiel sind drei getrennte Werte wichtig.
+
+| Messwert | Was zählt? | Bedeutung |
+|---|---|---|
+| Welle insgesamt | Alle Gegner vom ersten Erscheinen bis zum Ende der Welle | Dauer und möglicher Treibstoffbedarf |
+| Gleichzeitig aktiv | Alle lebenden Gegner, deren Bewegung und Kampf berechnet werden | Rechenaufwand für Wege, Zielauswahl und Treffer |
+| Gleichzeitig sichtbar | Alle aus der aktuellen Perspektive tatsächlich gezeichneten Gegner | Eindruck der Masse und Aufwand für Animation, Licht und Schatten |
+
+**Früher Lasttest ab Schritt 2.** Die gleiche Rampe mit 100, 300, 1.000 und versuchsweise 3.000 gleichzeitig aktiven Läufern belasten. Dies sind Messpunkte, keine zugesagten Spielwerte. Eine feste Kamera blickt auf den Engpass, eine zweite zeigt mehrere Höhen. Während des Angriffs fällt ein Mauerstück, sodass viele Gegner zugleich den Weg ändern müssen.
+
+1. Im eigenständig gestarteten Linux-Build zuerst einfache Modelle bei Tageslicht messen. Dann dieselbe Welle mit animierten Gegnern, Geschützfeuer, Regen und Suchscheinwerfern bei Nacht wiederholen. Hardware-Raytracing jeweils ein- und ausschalten.
+2. Auflösung, Grafikprofil, aktive und sichtbare Gegner sowie CPU- und GPU-Bildzeiten festhalten. Als vorläufiges Ziel für 60 Bilder pro Sekunde sollten mindestens 95 von 100 Bildern in etwa 16,7 Millisekunden fertig sein. Einzelne lange Aussetzer beim Mauerbruch separat erfassen.
+3. Stockt die Wegfindung, gemeinsame Routen bis zur nächsten Abzweigung testen. Bei hoher Grafiklast zuerst Schatten, Animationen und Effekte entfernter Tiere vereinfachen. [Unreals MassGameplay](https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-mass-gameplay-in-unreal-engine) bietet getrennte Detailstufen für Darstellung und Simulation und ist bei gemessenem Bedarf ein Kandidat.
+4. Bei jeder Laststufe prüfen, ob Gegner stecken bleiben, Türme zuverlässig treffen und Durchbrüche noch zu erkennen sind. Wenn eine größere Welle gewünscht ist, kann der Nachschub in zeitlich versetzten Gruppen über mehrere Routen eintreffen. Bereits sichtbare Gegner bleiben angreifbar.
+
+**Alternative.** Wenn kurze Lernschleifen und ein einfacherer Grafikstil wichtiger werden, wäre Godot mit GDScript einen Versuch wert. Der [Forward+-Renderer bietet unter anderem dynamische indirekte Beleuchtung mit SDFGI](https://docs.godotengine.org/en/stable/tutorials/3d/environment_and_post_processing.html). Für das gewünschte Zusammenspiel von C++, hochwertigen Nachtbildern und Hardware-Raytracing würde ich zunächst bei Unreal bleiben und den ersten Prototyp nur einmal bauen.
