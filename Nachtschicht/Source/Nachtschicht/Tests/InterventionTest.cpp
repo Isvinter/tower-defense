@@ -186,6 +186,10 @@ namespace
                     Mission.GateLostAt > 0. && Trial->GetCore().Health > 0 && !Trial->GetRemaining());
                 Test.TestTrue(TEXT("Short burst"), Pilot->GetHits() <= 3 && Pilot->GetShots() == Pilot->GetHits());
                 Test.TestEqual(TEXT("Pilot finished the last runner"), Pilot->GetKills(), 1);
+                Test.TestTrue(TEXT("Rescue recorded"), Trial->GetResult().IsSet() && Trial->GetResult()->PilotHits == Pilot->GetHits()
+                    && Trial->GetResult()->Sites == TEXT("A+C") && Mission.SampleAt < Mission.GateLostAt);
+                Test.AddInfo(FString::Printf(TEXT("Rescue scan %.2fs breach %.2fs by #%d at core %d from %.2fs"),
+                    Mission.SampleAt, Mission.GateLostAt, Mission.GateBreaker, Mission.AtCore, Mission.FirstAtCore));
                 Test.AddInfo(FString::Printf(TEXT("Rescue AC: %d hits, %d kills, core %d at %.2fs"),
                     Pilot->GetHits(), Pilot->GetKills(), Trial->GetCore().Health, T));
                 Capture(TEXT("RescueResult"));
@@ -222,6 +226,8 @@ namespace
             case 27:
                 // ReturnToStart drops the capsule from its spawn height onto the platform.
                 if (Phase != ERampPhase::Ready || !Pilot->GetCharacterMovement()->IsMovingOnGround()) return false;
+                Test.TestTrue(TEXT("Aborted attempt keeps previous result"), Trial->GetPreviousResult().IsSet()
+                    && Trial->GetPreviousResult()->PilotHits > 0 && Trial->GetPreviousResult()->Outcome == ERampPhase::Victory);
                 Test.TestTrue(TEXT("Reset cancels flight"), !Pilot->IsLeaping() && !Pilot->GetLeapCooldown()
                     && Pilot->GetVelocity().IsNearlyZero() && FVector::Dist(P, FVector(440,2230,977)) < 30.);
                 Trial->ToggleSite(0);

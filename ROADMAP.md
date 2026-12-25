@@ -2,7 +2,14 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 25. Dezember 2026** · Auf `L_Rampe` in [Nachtschicht](Nachtschicht/Nachtschicht.uproject) greifen zwölf Läufer an. Nach der Probe am Gegenhang kann der Pilot mit Kraftsprung und Maschinenkanone einen Durchbruch abfangen. [Build, Tests und Speicherplanung](TDD.md#linux-check)
+**Stand vom 25. Dezember 2026** · Auf `L_Rampe` in [Nachtschicht](Nachtschicht/Nachtschicht.uproject) lassen sich jetzt zwei abgeschlossene Wellen direkt vergleichen. [Alle sechs Aufstellungen](TDD.md#vergleich-mit-sechs-aufstellungen) · [Build, Tests und Speicherplanung](TDD.md#linux-check)
+
+**Spieltest · 1h Vergleich**
+
+1. **1** und **3** für A+C wählen, dann mit der **Leertaste** starten. Mit **S + D** über den Steg, am Knick mit **W + D** zum Mast. Drei Sekunden im Kreis bleiben. Mit **B** zuschauen und die Waffe ruhen lassen.
+2. Nach dem Ergebnis mit **R** zurück zur Planung. **3** entfernt den Turm im Tal, **4** setzt ihn ans Tor. Mit A+D denselben Weg laufen und wieder nur zuschauen.
+3. Rechts oben stehen „Jetzt“ und „Zuvor“ nebeneinander. Wie viele Türme hatten freie Sicht am Tor? Welcher Läufer hat es aufgebrochen? Wie viele kamen bis zum Kern? Bei A+D sollten 80 Kernpunkte übrig sein.
+4. Für den direkten Vergleich mit und ohne Piloten A+C zweimal hintereinander spielen. Beim zweiten Versuch nach dem Scan eingreifen wie in 1g. **R** während eines laufenden Versuchs behält das letzte vollständige Ergebnis. Der Einzeltest mit **V** zählt separat.
 
 **Spieltest · 1g Eingreifen**
 
@@ -49,9 +56,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 1h Vergleich**
+**Nächster Schritt · 1i Spielbarer Stand**
 
-Für alle sechs Aufstellungen denselben Weg zur Probe laufen und die Ergebnisse im [Testprotokoll](TDD.md#vergleich-mit-sechs-aufstellungen) festhalten. Bei einer knappen Niederlage den Versuch mit Eingreifen wiederholen und vergleichen, wie viel Zeit zur Rettung bleibt.
+Eine Linux-Testversion verpacken. Die Rampe ohne Editor starten, eine Welle abschließen, umstellen und einen zweiten Durchgang spielen.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -71,7 +78,7 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 1e · Platzwahl | Zwei Türme lassen sich auf vier Plätze verteilen. Vorschau und tatsächlicher Beschuss stimmen an den drei Prüfpunkten überein. |
 | ☑ | 1f · Welle und Probe | Angriff und Scanfenster beginnen gemeinsam. Eine früh gewonnene Welle lässt dem Piloten die restliche Zeit für die Probe. |
 | ☑ | 1g · Eingreifen | Mit Maschinenkanone und Kraftsprung kann der Pilot nach dem Scan zur Mauer zurückkehren und einen Durchbruch abfangen. |
-| ☐ | 1h · Vergleich | Alle sechs Aufstellungen sind im [Testprotokoll](TDD.md) erfasst. Eine hält allein, eine schwächere lässt sich mit Eingreifen retten. |
+| ☑ | 1h · Vergleich | Alle sechs Aufstellungen sind im [Testprotokoll](TDD.md#vergleich-mit-sechs-aufstellungen) erfasst. Drei halten allein, A+C lässt sich mit Eingreifen retten. |
 | ☐ | 1i · Spielbarer Stand | Die Karte startet unter Linux außerhalb des Editors. Ein zweiter Durchgang ist ohne Editor möglich. |
 
 **Entscheidung nach der Rampe.** Lässt sich anhand des Geländes erklären, warum eine andere Stellung besser funktioniert? Wenn ja, beginnt der freie Mauerbau. Andernfalls bekommt die Rampe einen weiteren Durchgang mit veränderten Sichtlinien. Ein spannender, wiederholbarer Kampf auf dieser einen Karte ist bereits ein eigenständig spielbares Zwischenziel.

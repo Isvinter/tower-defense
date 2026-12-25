@@ -49,10 +49,26 @@ struct FRampMission
     static constexpr double Duration = 3.;
     double Time = 0.;
     double Scan = 0.;
+    double SampleAt = 0.;
     double GateLostAt = 0.;
+    int32 GateBreaker = 0;
+    double FirstAtCore = 0.;
+    int32 AtCore = 0;
     bool HasSample() const { return Scan >= Duration; }
     void Advance(double Seconds, bool bInRange);
     ERampPhase Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const;
+};
+
+// Completed waves only. Keep values independent of actors reused on restart.
+struct FRampResult
+{
+    FRampMission Mission;
+    ERampPhase Outcome = ERampPhase::Ready;
+    FString Sites;
+    int32 GateCoverage = 0;
+    int32 CoreHealth = 0;
+    int32 PilotHits = 0;
+    bool bDefenseEnabled = false;
 };
 
 USTRUCT()
@@ -90,6 +106,8 @@ public:
     void ToggleDrill();
     bool IsRunning() const;
     const FRampMission& GetMission() const { return Mission; }
+    const TOptional<FRampResult>& GetResult() const { return Result; }
+    const TOptional<FRampResult>& GetPreviousResult() const { return PreviousResult; }
     FVector GetScanCenter() const { return GetActorTransform().TransformPosition(ScanCenter); }
     float GetScanRadius() const { return ScanRadius; }
     static constexpr int32 SiteCount = 4;
@@ -119,6 +137,7 @@ private:
     void Strike(FRampTarget& Target, FRampRunner& Runner);
     void PrepareWave();
     void StepWave(float Seconds);
+    void RecordResult(int32 PilotHits);
     void MoveRunner(FRampRunner& Runner, float Seconds, float Limit);
     AAlienRunner* SelectTarget(const AAutocannon& Gun) const;
     void UpdatePoses(float Seconds);
@@ -161,6 +180,8 @@ private:
     TArray<FRampRunner> Runners;
 
     FRampMission Mission;
+    TOptional<FRampResult> Result;
+    TOptional<FRampResult> PreviousResult;
     double WaveRemainder = 0.;
     int32 Launched = 0;
     int32 Killed = 0;

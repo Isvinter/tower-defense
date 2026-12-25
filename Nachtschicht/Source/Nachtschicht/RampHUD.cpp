@@ -301,14 +301,55 @@ void ARampHUD::DrawPlan(const ARampEncounter& Trial, float S, float FontScale)
     }
 }
 
+void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale)
+{
+    const auto& Previous = Trial.GetPreviousResult();
+    const float Left = Canvas->SizeX - (Previous.IsSet() ? 425.f : 312.f)*S;
+    const float Width = Canvas->SizeX - Left - 22*S;
+    UFont* Font = GEngine->GetMediumFont();
+    auto Label = [&](const FString& Value, float X, float Y, FLinearColor Tint)
+    {
+        DrawText(Value, Tint, Left+X*S, Y*S, Font, FontScale);
+    };
+    DrawRect(Panel, Left, 22*S, Width, 311*S);
+    DrawRect(Ice, Left, 22*S, 3*S, 311*S);
+    DrawRect(Muted, Left+17*S, 63*S, Width-34*S, S);
+    Label(TEXT("WELLE"), 17, 36, Text);
+    const TCHAR* RowsText[] = { TEXT("Plätze"), TEXT("Ergebnis"), TEXT("Probe"), TEXT("Sicht am Tor"),
+        TEXT("Torbruch"), TEXT("Durch Läufer"), TEXT("Am Kern"), TEXT("Pilotentreffer"), TEXT("Kernpunkte"), TEXT("Ende") };
+    for (int32 I = 0; I < UE_ARRAY_COUNT(RowsText); ++I)
+        Label(RowsText[I], 17, 75+I*25, I == 8 ? Text : Muted);
+
+    auto Column = [&](const FRampResult& Wave, float X, bool bCurrent)
+    {
+        const auto& M = Wave.Mission;
+        const FLinearColor Tint = bCurrent ? Text : Muted;
+        const FLinearColor Outcome = Wave.Outcome == ERampPhase::Victory ? FLinearColor(.15f,1.f,.52f) : Alarm;
+        auto Time = [](double Seconds) { return FString::Printf(TEXT("%.2f s"), Seconds).Replace(TEXT("."), TEXT(",")); };
+        Label(bCurrent ? TEXT("JETZT") : TEXT("ZUVOR"), X, 36, bCurrent ? Ice : Muted);
+        Label(Wave.Sites, X, 75, Tint);
+        Label(Wave.Outcome == ERampPhase::Victory ? TEXT("Sieg") :
+              Wave.Outcome == ERampPhase::TimedOut ? TEXT("Zeit abgel.") : TEXT("Verloren"), X, 100, Outcome);
+        Label(M.HasSample() ? Time(M.SampleAt) : FString(TEXT("fehlt")), X, 125, Tint);
+        Label(Wave.bDefenseEnabled ? FString::Printf(TEXT("%d / %d"), Wave.GateCoverage, ARampEncounter::Budget)
+                                    : FString(TEXT("Türme aus")), X, 150, Tint);
+        Label(M.GateBreaker ? Time(M.GateLostAt) : FString(TEXT("gehalten")), X, 175, Tint);
+        Label(M.GateBreaker ? FString::Printf(TEXT("#%d"), M.GateBreaker) : FString(TEXT("–")), X, 200, Tint);
+        Label(FString::Printf(TEXT("%d Läufer"), M.AtCore), X, 225, Tint);
+        Label(FString::FromInt(Wave.PilotHits), X, 250, Tint);
+        Label(FString::FromInt(Wave.CoreHealth), X, 275, Wave.CoreHealth ? Ice : Alarm);
+        Label(Time(M.Time), X, 300, Tint);
+    };
+    Column(Trial.GetResult().GetValue(), 169, true);
+    if (Previous.IsSet()) Column(Previous.GetValue(), 282, false);
+}
+
 void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale)
 {
     const auto& Mission = Trial.GetMission();
     const auto Phase = Trial.GetPhase();
     const bool bReady = Phase == ERampPhase::Ready;
     const bool bDone = Mission.HasSample();
-    const bool bExpired = Phase == ERampPhase::TimedOut;
-    const bool bEnded = !bReady && !Trial.IsRunning();
     const double Seconds = FMath::Max(0., FRampMission::Window - Mission.Time);
     const FLinearColor Green(.15f, 1.f, .52f);
     const FLinearColor Color = bDone ? Green : (Seconds <= 10. ? Alarm : Ice);
@@ -324,8 +365,14 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         DrawRect(Alarm, P.X-20*S, P.Y-5*S, 40*S*Enemy->GetHealth()/Enemy->GetMaxHealth(), 4*S);
     }
 
+    if (Trial.GetResult().IsSet())
+    {
+        DrawResults(Trial, S, FontScale);
+        return;
+    }
+
     // The projected circle is the same radius and position as the ground check.
-    if (!bEnded && !bDone)
+    if (!bDone)
     {
         const FVector Center = Trial.GetScanCenter() + FVector(0,0,8);
         const FVector Mark = Project(Center);
@@ -365,9 +412,8 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     }
 
     const float Left = Canvas->SizeX - 346*S;
-    const float Height = bEnded ? 136.f : 109.f;
-    DrawRect(Panel, Left, 22*S, 324*S, Height*S);
-    DrawRect(Color, Left, 22*S, 3*S, Height*S);
+    DrawRect(Panel, Left, 22*S, 324*S, 109*S);
+    DrawRect(Color, Left, 22*S, 3*S, 109*S);
     auto Label = [&](const FString& Value, float Y, FLinearColor Tint)
     {
         DrawText(Value, Tint, Left+16*S, Y*S, Font, FontScale);
@@ -379,21 +425,12 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         Label(TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
         return;
     }
-    const FString Header = bDone ? TEXT("PROBE GESICHERT") : bExpired ? TEXT("ZEIT ABGELAUFEN")
-        : bEnded ? TEXT("PROBE FEHLT") : TEXT("PROBE BERGEN");
-    Label(Header, 36, Color);
-    if (!bDone && !bEnded) DrawText(FString::Printf(TEXT("%02d s"), int32(FMath::CeilToInt(Seconds))), Color,
+    Label(bDone ? TEXT("PROBE GESICHERT") : TEXT("PROBE BERGEN"), 36, Color);
+    if (!bDone) DrawText(FString::Printf(TEXT("%02d s"), int32(FMath::CeilToInt(Seconds))), Color,
                          Left+258*S, 36*S, Font, FontScale);
     DrawRect(FLinearColor(.08,.14,.18), Left+16*S, 66*S, 289*S, 8*S);
     DrawRect(Green, Left+16*S, 66*S, 289*S*Mission.Scan/FRampMission::Duration, 8*S);
-    if (bEnded)
-    {
-        Label(FString::Printf(TEXT("%d / %d abgewehrt    ·    %.1f s"), Trial.Total()-Trial.GetRemaining(),
-                             Trial.Total(), Mission.Time), 91, Text);
-        Label(Mission.GateLostAt > 0. ? FString::Printf(TEXT("Tor gefallen nach %.1f s"), Mission.GateLostAt)
-                                     : FString(TEXT("Tor gehalten")), 118, Muted);
-    }
-    else if (bDone)
+    if (bDone)
     {
         Label(FString::Printf(TEXT("Läufer abgewehrt    /    %d von %d"),
             Trial.Total()-Trial.GetRemaining(), Trial.Total()), 91, Text);

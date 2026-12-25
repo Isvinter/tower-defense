@@ -22,6 +22,7 @@ bool FMissionRules::RunTest(const FString& Parameters)
     M.Advance(2.9, true);
     M.Advance(.1, false);
     TestEqual(TEXT("Leaving cancels progress"), M.Scan, 0.);
+    TestEqual(TEXT("Interrupted sample has no timestamp"), M.SampleAt, 0.);
     M.Advance(54., false);
     TestTrue(TEXT("Early clear keeps scanner active"), M.Resolve(Phase::Approach, true, true, false) == Phase::AwaitSample);
     auto Late = M;
@@ -33,6 +34,7 @@ bool FMissionRules::RunTest(const FString& Parameters)
     TestTrue(TEXT("Last instant counts"), M.Resolve(Phase::Approach, true, true, false) == Phase::Victory);
     TestTrue(TEXT("Core loss takes priority"), M.Resolve(Phase::Approach, false, true, false) == Phase::Defeat);
     M.Advance(10., false);
+    TestEqual(TEXT("Timestamp frozen at deadline"), M.SampleAt, 60.);
     TestTrue(TEXT("Combat continues with sample"), M.Resolve(Phase::Breach, true, false, false) == Phase::Breach);
     return true;
 }
@@ -58,18 +60,19 @@ namespace
             }
             const int32 Pairs[][2] = { {0,1},{0,2},{0,3},{1,2},{1,3},{2,3} };
             const int32 A = Pairs[Pair][0], B = Pairs[Pair][1];
-            auto Press = [&](FKey Key)
+            auto Key = [PC](const FKey& Button, bool bDown)
             {
-                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
-                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
             };
+            auto Press = [&](FKey Button) { Key(Button, true); Key(Button, false); };
             const auto& Mission = Trial->GetMission();
             if (Step == 0)
             {
                 if (Trial->IsDrill()) Trial->ToggleDrill();
                 Test.TestTrue(TEXT("Clean plan"), Trial->GetPhase() == ERampPhase::Ready &&
                     Trial->GetLaunched() == 0 && Mission.Time == 0. && Mission.Scan == 0. &&
-                    Trial->GetCore().Health == 100 && Trial->GetGate().Health == 80);
+                    Trial->GetCore().Health == 100 && Trial->GetGate().Health == 80 && !Trial->GetResult().IsSet()
+                    && !Mission.SampleAt && !Mission.AtCore && !Mission.GateBreaker);
                 for (int32 I = 0; I < 4; ++I) if (Trial->IsBuilt(I)) Trial->ToggleSite(I);
                 Trial->ToggleSite(A);
                 Trial->ToggleSite(B);
@@ -81,18 +84,42 @@ namespace
             }
             if (World->GetTimeSeconds() - Start > 90.f)
             {
+                for (FKey Button : {EKeys::S, EKeys::W, EKeys::D}) Key(Button, false);
                 Test.AddError(TEXT("Wave stalled"));
                 return true;
             }
             if (Step == 1)
             {
                 Test.TestTrue(TEXT("First runner starts immediately"), Trial->GetLaunched() == 1);
-                const FVector Destination = Trial->GetScanCenter() + FVector(0, 390, 225);
-                Test.TestTrue(TEXT("Reach scanner"), Pilot->TeleportTo(Destination, FRotator::ZeroRotator));
                 Step = 2;
             }
             if (Trial->IsRunning())
             {
+                // Follow the same two walkway legs as Intervention.Rescue for every pair.
+                const FVector P = Pilot->GetActorLocation();
+                if (Step == 2 && Mission.Time >= .5)
+                {
+                    Key(EKeys::S, true);
+                    Key(EKeys::D, true);
+                    Step = 3;
+                }
+                else if (Step == 3 && P.X >= 3160)
+                {
+                    Key(EKeys::S, false);
+                    Key(EKeys::W, true);
+                    Step = 4;
+                }
+                else if (Step == 4 && P.Y <= -1690)
+                {
+                    Key(EKeys::W, false);
+                    Key(EKeys::D, false);
+                    Step = 5;
+                }
+                else if (Step == 5 && Mission.HasSample())
+                {
+                    Press(EKeys::B);
+                    Step = 6;
+                }
                 if (Trial->GetLaunched() != FMath::Min(12, 1 + FMath::FloorToInt((Mission.Time+1.e-6)/3.)))
                 {
                     Test.AddError(TEXT("Unexpected spawn time"));
@@ -112,28 +139,56 @@ namespace
                 }
                 return false;
             }
-            if (Step == 2)
+            if (Step < 7)
             {
                 const bool Won = Trial->GetPhase() == ERampPhase::Victory;
-                if (!Mission.HasSample()) Test.AddInfo(FString::Printf(TEXT("Miss %s center %s scan %.3f"), *Pilot->GetActorLocation().ToString(), *Trial->GetScanCenter().ToString(), Mission.Scan));
-                Test.TestTrue(TEXT("Pilot collected sample"), Mission.HasSample());
+                if (Step != 6 || !Trial->GetResult().IsSet())
+                {
+                    for (FKey Button : {EKeys::S, EKeys::W, EKeys::D}) Key(Button, false);
+                    Test.AddError(FString::Printf(TEXT("Incomplete %c%c walk at %s, step %d"), 'A'+A, 'A'+B, *Pilot->GetActorLocation().ToString(), Step));
+                    return true;
+                }
+                const auto& Result = Trial->GetResult().GetValue();
+                if (!Pair) SampleTime = Mission.SampleAt;
+                Test.TestTrue(TEXT("Same scan on foot"), Mission.HasSample() && Mission.SampleAt > 10. &&
+                    FMath::IsNearlyEqual(Mission.SampleAt, SampleTime, .05));
+                Test.TestTrue(TEXT("Recorded unattended layout"), Result.Sites == FString::Printf(TEXT("%c+%c"), 'A'+A, 'A'+B)
+                    && Result.bDefenseEnabled && Pilot->GetShots() == 0 && Result.PilotHits == 0
+                    && Result.CoreHealth == Trial->GetCore().Health && Result.Outcome == Trial->GetPhase());
+                const auto& Gate = Trial->GetCheckpoint(2);
+                Test.TestEqual(TEXT("Gate coverage matches preview"), Result.GateCoverage, int32(Gate.InSight(A)) + int32(Gate.InSight(B)));
+                Test.TestEqual(TEXT("Snapshot preserves first breach"), Result.Mission.GateBreaker, Mission.GateBreaker);
+                Test.TestTrue(TEXT("Breach precedes core contact"), (Mission.GateBreaker > 0) == !Trial->GetGate().Health &&
+                    (!Mission.AtCore || (Mission.GateLostAt > 0. && Mission.FirstAtCore > Mission.GateLostAt)));
+                Test.TestTrue(TEXT("Core damage needs a runner"), Result.CoreHealth == 100 || Mission.AtCore > 0);
                 Test.TestTrue(TEXT("All twelve started"), Trial->GetLaunched() == 12);
                 Test.TestTrue(TEXT("Wave resolved"), Won ? Trial->GetRemaining() == 0 &&
                     Trial->GetLaunched() == 12 && Trial->GetCore().Health > 0 : Trial->GetCore().Health == 0);
                 Wins += int32(Won);
-                Test.AddInfo(FString::Printf(TEXT("Wave %c%c %.2fs: breach %.2fs core %d remaining %d hits %d + %d"),
-                    'A'+A, 'A'+B, Mission.Time, Mission.GateLostAt, Trial->GetCore().Health, Trial->GetRemaining(),
+                Test.AddInfo(FString::Printf(TEXT("Wave %c%c %.2fs: sample %.2fs breach %.2fs by #%d coverage %d at core %d from %.2fs core %d remaining %d hits %d + %d"),
+                    'A'+A, 'A'+B, Mission.Time, Mission.SampleAt, Mission.GateLostAt, Mission.GateBreaker,
+                    Result.GateCoverage, Mission.AtCore, Mission.FirstAtCore, Trial->GetCore().Health, Trial->GetRemaining(),
                     Trial->GetTurret(A)->GetShotsFired(), Trial->GetTurret(B)->GetShotsFired()));
+                if (Pair == 2 && FParse::Param(FCommandLine::Get(), TEXT("ComparisonScreenshots")))
+                    FScreenshotRequest::RequestScreenshot(TEXT("RampComparison"), false, false);
+                Step = 7;
+                return false;
+            }
+            if (Step == 7)
+            {
                 Press(EKeys::R);
-                Step = 3;
+                Step = 8;
                 return false;
             }
             if (Trial->GetPhase() != ERampPhase::Ready) return false;
+            Test.TestTrue(TEXT("Completed wave survives reset"), !Trial->GetResult().IsSet() && Trial->GetPreviousResult().IsSet()
+                && Trial->GetPreviousResult()->Sites == FString::Printf(TEXT("%c+%c"), 'A'+A, 'A'+B));
             if (++Pair == 6)
             {
                 Trial->ToggleSite(A);
                 Trial->ToggleSite(B);
                 Test.TestTrue(TEXT("At least one layout holds without pilot fire"), Wins > 0);
+                Test.TestTrue(TEXT("At least one layout needs help"), Wins < 6);
                 return true;
             }
             Step = 0;
@@ -146,6 +201,7 @@ namespace
         int32 Step = 0;
         int32 Pair = 0;
         int32 Wins = 0;
+        double SampleTime = 0.;
         float Start = 0;
     };
 }
@@ -278,6 +334,8 @@ namespace
                 if (Phase != ERampPhase::TimedOut) return false;
                 Test.TestTrue(TEXT("Missed scan fails despite intact core"), Trial->GetCore().Health > 0 &&
                     FMath::IsNearlyEqual(Mission.Time, 60., .04));
+                Test.TestTrue(TEXT("Timeout is a completed attempt"), Trial->GetResult().IsSet()
+                    && Trial->GetResult()->Outcome == ERampPhase::TimedOut && !Trial->GetResult()->Mission.SampleAt);
                 Press(EKeys::R);
                 break;
             case 14:
@@ -301,6 +359,9 @@ namespace
             case 18:
                 if (Phase != ERampPhase::Victory) return false;
                 Test.TestTrue(TEXT("Late scan succeeds"), Mission.HasSample() && Mission.Time < 60.);
+                Test.TestTrue(TEXT("Compare with prior timeout"), Trial->GetPreviousResult().IsSet()
+                    && Trial->GetPreviousResult()->Outcome == ERampPhase::TimedOut && Trial->GetResult().IsSet()
+                    && Trial->GetResult()->Mission.SampleAt > 0.);
                 Press(EKeys::R);
                 break;
             case 19:
