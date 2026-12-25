@@ -45,12 +45,15 @@ void ARampHUD::DrawHUD()
     const bool bTracking = Pilot && Pilot->IsTracking();
     const bool bReady = Phase == ERampPhase::Ready;
     const bool bShowPlan = bReady && Pilot && Pilot->IsOverview();
-    if (bShowPlan != bPlanning)
+    const bool bUseEquipment = Trial->IsRunning() && Pilot && !bTracking;
+    if (bShowPlan != bPlanning || bControlling != bUseEquipment)
     {
         bPlanning = bShowPlan;
-        PlayerOwner->SetShowMouseCursor(bPlanning);
+        bControlling = bUseEquipment;
+        PlayerOwner->CurrentMouseCursor = bControlling ? EMouseCursor::Crosshairs : EMouseCursor::Default;
+        PlayerOwner->SetShowMouseCursor(bPlanning || bControlling);
         PlayerOwner->bEnableClickEvents = bPlanning;
-        if (bPlanning) PlayerOwner->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+        if (bPlanning || bControlling) PlayerOwner->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
         else PlayerOwner->SetInputMode(FInputModeGameOnly());
     }
     if (!Trial->IsDrill()) DrawMission(*Trial, Scale, FontScale);
@@ -75,7 +78,7 @@ void ARampHUD::DrawHUD()
         }
         if (!Trial->IsDrill() && Phase == ERampPhase::Victory) Status = TEXT("AUFTRAG ERFÜLLT");
         const FLinearColor Accent = bReady || Phase == ERampPhase::Victory || Phase == ERampPhase::AwaitSample ? Ice : Alarm;
-        const float PanelHeight = 135.f + 31.f * Count;
+        const float PanelHeight = 135.f + 31.f * Count + (bReady ? 0.f : 29.f);
         DrawRect(Panel, 22*Scale, 22*Scale, 305*Scale, PanelHeight*Scale);
         DrawRect(Accent, 22*Scale, 22*Scale, 3*Scale, PanelHeight*Scale);
         DrawText(Status, Accent, 39*Scale, 34*Scale, Font, FontScale);
@@ -114,6 +117,11 @@ void ARampHUD::DrawHUD()
             DrawText(Weapon, Turret->GetStatus() == EFireControl::Obstructed ? Amber : Ice,
                      135*Scale, Top*Scale, Font, FontScale);
         }
+        if (!bReady && Pilot)
+        {
+            DrawText(FString::Printf(TEXT("PILOT     %d Treffer   /   %d Abschüsse"), Pilot->GetHits(), Pilot->GetKills()),
+                     Muted, 39*Scale, (154+31*Count)*Scale, Font, FontScale*.94f);
+        }
     }
     FString Prompt = Phase == ERampPhase::Ready ? TEXT("[LEERTASTE]  Angriff starten") : TEXT("[R]  Zurücksetzen");
     if (bReady)
@@ -122,6 +130,15 @@ void ARampHUD::DrawHUD()
         else if (bPlanning) Prompt += TEXT("      [1–4]  Umbauen");
         Prompt += Trial->IsDrill() ? TEXT("      [V]  Zur Welle") : TEXT("      [V]  Einzeltest");
         Prompt += Trial->IsDefenseEnabled() ? TEXT("      [T]  Türme aus") : TEXT("      [T]  Türme an");
+    }
+    if (bControlling)
+    {
+        DrawEquipment(*Pilot, Scale, FontScale);
+        if (Trial->GetRemaining() && !Pilot->IsLeaping() && !Pilot->IsPreviewingLeap()) Prompt += TEXT("      [LMT]  Feuern");
+        if (Pilot->IsLeaping()) Prompt += TEXT("      Kraftsprung");
+        else if (Pilot->GetLeapCooldown() > 0.f)
+            Prompt += FString::Printf(TEXT("      Sprung in %.1f s"), Pilot->GetLeapCooldown());
+        else Prompt += Pilot->IsPreviewingLeap() ? TEXT("      [RMT]  Loslassen") : TEXT("      [RMT]  Sprung planen");
     }
     if (Trial->GetRemaining() && Trial->GetRunner()->IsAlive())
     {
@@ -137,7 +154,7 @@ void ARampHUD::DrawHUD()
     DrawText(Prompt, Text, Left, Canvas->SizeY - 53*Scale, Font, FontScale*Fit);
 
     // Keep an unobtrusive bearing on the runner even when the valley is off screen.
-    if (!bPlanning && !bTracking && Trial->IsRunning() && Trial->GetRunner()->IsAlive())
+    if (!bPlanning && !bTracking && Trial->IsRunning() && Trial->GetRunner()->IsAlive() && Pilot && !Pilot->GetAim().Target.IsValid())
     {
         const FVector Screen = Project(Trial->GetRunner()->GetAimPoint() + FVector(0, 0, 150));
         const float X = FMath::Clamp(float(Screen.X), 16*Scale, Canvas->SizeX - 16*Scale);
@@ -383,4 +400,72 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     }
     else if (Mission.Scan > 0.) Label(FString::Printf(TEXT("Scan läuft    /    %.1f von 3 s"), Mission.Scan), 91, Text);
     else Label(TEXT("Am Messpunkt 3 s im Kreis bleiben"), 91, Text);
+}
+
+void ARampHUD::DrawEquipment(const ANachtschichtPilot& Pilot, float S, float FontScale)
+{
+    if (Pilot.IsLeaping()) return;
+    const auto& Plan = Pilot.GetLeapPlan();
+    const auto& Aim = Pilot.GetAim();
+    const bool bJump = Pilot.IsPreviewingLeap();
+    if (bJump ? !Plan.bHasSurface : !Aim.bValid) return;
+    const FVector Point = bJump ? Plan.Landing : Aim.Point;
+    const FVector P = Project(Point);
+    const float Distance = (bJump ? FVector::Dist2D(Pilot.GetActorLocation(), Point) : Aim.Distance) / 100.f;
+    const float Height = (Point.Z - Pilot.GetActorLocation().Z + Pilot.GetSimpleCollisionHalfHeight()) / 100.f;
+    const FLinearColor Ready(.14f,1.f,.55f);
+    FLinearColor Color = Ice;
+    FString Status;
+    if (bJump)
+    {
+        Color = Plan.Check == ELeapCheck::Valid ? Ready : Alarm;
+        switch (Plan.Check)
+        {
+        case ELeapCheck::Valid:    Status = TEXT("LANDUNG FREI"); break;
+        case ELeapCheck::NoFloor:  Status = TEXT("KEIN HALT"); break;
+        case ELeapCheck::TooNear:  Status = TEXT("ZU NAH"); break;
+        case ELeapCheck::TooFar:   Status = TEXT("ZU WEIT"); break;
+        case ELeapCheck::TooHigh:  Status = TEXT("HÖHENLIMIT"); break;
+        case ELeapCheck::Blocked:  Status = TEXT("WEG BLOCKIERT"); break;
+        case ELeapCheck::Cooling:  Status = TEXT("LÄDT"); break;
+        case ELeapCheck::Airborne: Status = TEXT("IN DER LUFT"); break;
+        }
+        for (int32 I = 1; I < Plan.Arc.Num(); ++I)
+        {
+            const FVector A = Project(Plan.Arc[I-1]), B = Project(Plan.Arc[I]);
+            DrawLine(A.X,A.Y,B.X,B.Y,Panel,5*S);
+            DrawLine(A.X,A.Y,B.X,B.Y,Color,2*S);
+        }
+        FVector Prev = Project(Point + FVector(100,0,0));
+        for (int32 I = 1; I <= 32; ++I)
+        {
+            const double T = I * UE_PI / 16.;
+            const FVector Next = Project(Point + FVector(100*FMath::Cos(T),100*FMath::Sin(T),0));
+            DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Color, 3*S);
+            Prev = Next;
+        }
+    }
+    else
+    {
+        if (Aim.bFar) { Color = Amber; Status = TEXT("ZU WEIT"); }
+        else if (Aim.bBlocked) { Color = Alarm; Status = TEXT("BLOCKIERT"); }
+        else if (Aim.Target.IsValid()) { Color = Ready; Status = TEXT("LÄUFER"); }
+        if (Aim.Target.IsValid() || !Status.IsEmpty())
+        {
+            for (float Sign : {-1.f,1.f})
+            {
+                DrawLine(P.X+Sign*10*S, P.Y, P.X+Sign*22*S, P.Y, Color, 3*S);
+                DrawLine(P.X, P.Y+Sign*10*S, P.X, P.Y+Sign*22*S, Color, 3*S);
+            }
+        }
+        if (Status.IsEmpty()) return;
+    }
+    const FString Info = FString::Printf(TEXT("%s    %.1f m    H %+.1f m"), *Status, Distance, Height);
+    UFont* Font = GEngine->GetMediumFont();
+    float Width, TextHeight;
+    GetTextSize(Info, Width, TextHeight, Font, FontScale*.92f);
+    const float Left = FMath::Clamp(float(P.X)-Width*.5f, 16*S, Canvas->SizeX - Width - 16*S);
+    const float Top = FMath::Clamp(float(P.Y)+35*S, 12*S, Canvas->SizeY - 103*S);
+    DrawRect(Panel, Left-9*S, Top-6*S, Width+18*S, 28*S);
+    DrawText(Info, Color, Left, Top, Font, FontScale*.92f);
 }

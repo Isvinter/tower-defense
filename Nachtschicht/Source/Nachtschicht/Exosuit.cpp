@@ -1,6 +1,8 @@
 #include "NachtschichtPilot.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Sound/SoundWave.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -44,6 +46,7 @@ void ANachtschichtPilot::BuildExosuit()
         Plate->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Plate->SetGenerateOverlapEvents(false);
         Plate->SetCanEverAffectNavigation(false);
+        return Plate;
     };
 
     // Local +X is forward. The cockpit sits between the two shoulder drives.
@@ -89,7 +92,7 @@ void ANachtschichtPilot::BuildExosuit()
         Part(Id + TEXT("UpperArm"), Arm, {-8, 0, -48}, {47, 42, 84}, Steel.Object, { -12, 0, 0});
     }
 
-    // A three-jaw utility claw and a visually distinct, inert cannon prototype.
+    // The right elbow independently tracks elevation and absorbs recoil.
     Part(TEXT("Forearm"), Shoulders[0], {9, 0, -103}, {61, 53, 56}, Armor.Object, {28, 0, 0});
     Part(TEXT("Wrist"), Shoulders[0], {38, 0, -122}, {41, 46, 34}, Frame.Object);
     for (int32 Finger = -1; Finger <= 1; ++Finger)
@@ -97,11 +100,38 @@ void ANachtschichtPilot::BuildExosuit()
         Part(FString::Printf(TEXT("Claw%d"), Finger + 1), Shoulders[0],
              {61, Finger * 16, -131 + 9 * FMath::Abs(Finger)}, {36, 12, 16}, Mark.Object, {-25, Finger * 12, 0});
     }
-    Part(TEXT("Receiver"), Shoulders[1], {27, 0, -82}, {117, 61, 62}, Frame.Object);
-    Part(TEXT("Shroud"), Shoulders[1], {36, 0, -68}, {79, 64, 46}, Armor.Object);
-    Part(TEXT("Barrel"), Shoulders[1], {115, 0, -82}, {32, 32, 111}, Steel.Object, {90, 0, 0}, true);
-    Part(TEXT("Muzzle"), Shoulders[1], {166, 0, -82}, {45, 45, 34}, Frame.Object, {90, 0, 0}, true);
-    Part(TEXT("MuzzleBand"), Shoulders[1], {158, 0, -82}, {46, 46, 9}, Mark.Object, {90, 0, 0}, true);
+    Cannon = Joint(TEXT("Cannon"), Shoulders[1], {0, 0, -82});
+    Slide = Joint(TEXT("Recoil"), Cannon, {});
+    Part(TEXT("Receiver"), Cannon, {27, 0, 0}, {117, 61, 62}, Frame.Object);
+    Part(TEXT("Shroud"), Cannon, {36, 0, 14}, {79, 64, 46}, Armor.Object);
+    Part(TEXT("Barrel"), Slide, {115, 0, 0}, {32, 32, 111}, Steel.Object, {90, 0, 0}, true);
+    Part(TEXT("Muzzle"), Slide, {166, 0, 0}, {45, 45, 34}, Frame.Object, {90, 0, 0}, true);
+    Part(TEXT("MuzzleBand"), Slide, {158, 0, 0}, {46, 46, 9}, Mark.Object, {90, 0, 0}, true);
+
+    static ConstructorHelpers::FObjectFinder<USoundWave> Shot(TEXT("/Game/Turret/S_Autocannon"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Ember(TEXT("/Game/Runner/M_Ember"));
+    Report = Shot.Object;
+    Tracer = Part(TEXT("PilotTracer"), GetRootComponent(), {}, {1,1,1}, Ember.Object);
+    Flash = Part(TEXT("PilotFlash"), Slide, {207,0,0}, {84,48,48}, Ember.Object);
+    for (auto* Effect : {Tracer.Get(), Flash.Get()})
+    {
+        Effect->SetCastShadow(false);
+        Effect->SetVisibility(false);
+    }
+    Tracer->SetAbsolute(true, true, true);
+    MuzzleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PilotMuzzleLight"));
+    MuzzleLight->SetupAttachment(Slide);
+    MuzzleLight->SetRelativeLocation({194,0,0});
+    ImpactLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PilotImpactLight"));
+    ImpactLight->SetupAttachment(GetRootComponent());
+    ImpactLight->SetAbsolute(true, true, true);
+    for (auto* Light : {MuzzleLight.Get(), ImpactLight.Get()})
+    {
+        Light->SetLightColor(FLinearColor(1.f,.46f,.09f));
+        Light->SetCastShadows(false);
+        Light->SetAttenuationRadius(480.f);
+        Light->SetIntensity(0.f);
+    }
     AnimateExosuit(0.f);
 }
 
@@ -112,8 +142,12 @@ void ANachtschichtPilot::AnimateExosuit(float DeltaSeconds)
     WalkBlend = FMath::FInterpTo(WalkBlend, FMath::Min(GroundSpeed / 150.f, 1.f), DeltaSeconds, 14.f);
     StridePhase = FMath::Fmod(StridePhase + GroundSpeed * DeltaSeconds / (2.f * StepLength), 1.f);
 
-    const float Bob = -4.f * WalkBlend * FMath::Cos(4.f * UE_PI * StridePhase);
-    Torso->SetRelativeLocationAndRotation({0, 0, Bob}, {-4.f * WalkBlend, 0, 0});
+    const float Compression = FMath::Max(0.f, 1.f - LandingAge / .26f);
+    const float Brace = FMath::Max(0.f, 1.f - ShotAge / .13f);
+    const float Bob = -21.f * Compression - 6.f * Brace - 4.f * WalkBlend * FMath::Cos(4.f * UE_PI * StridePhase);
+    const float AimYaw = Aim.bValid && !bLeaping ? (Aim.Point - GetActorLocation()).Rotation().Yaw : GetActorRotation().Yaw;
+    Torso->SetRelativeLocation({0,0,Bob});
+    Torso->SetWorldRotation(FRotator(-4.f * WalkBlend - 9.f * Compression + 4.f * Brace, AimYaw, 0));
     for (int32 Side = 0; Side < 2; ++Side)
     {
         // Plant the foot for half a cycle, then swing it forward with toe clearance.
@@ -121,16 +155,16 @@ void ANachtschichtPilot::AnimateExosuit(float DeltaSeconds)
         const float Swing = FMath::Max(0.f, 2.f * Phase - 1.f);
         const float Along = Phase < 0.5f ? 1.f - 4.f * Phase : -FMath::Cos(UE_PI * Swing);
         const float Reach = WalkBlend * Along * StepLength * 0.5f;
-        const float Lift = WalkBlend * 35.f * FMath::Square(FMath::Sin(UE_PI * Swing));
+        const float Lift = (bLeaping ? (Side ? 50.f : 35.f) : 0.f) + 21.f * Compression + WalkBlend * 35.f * FMath::Square(FMath::Sin(UE_PI * Swing));
         const float Drop = HipHeight - AnkleHeight - Lift;
 
         // Two equal links form an isosceles triangle between hip and ankle.
         const float Extension = FMath::Sqrt(Reach * Reach + Drop * Drop) / (2.f * LegSegment);
         const float Bend = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Extension, 0.f, 1.f)));
-        const float Aim = FMath::RadiansToDegrees(FMath::Atan2(Reach, Drop));
-        Hips[Side]->SetRelativeRotation(FRotator(Aim + Bend, 0, 0));
+        const float LegAngle = FMath::RadiansToDegrees(FMath::Atan2(Reach, Drop));
+        Hips[Side]->SetRelativeRotation(FRotator(LegAngle + Bend, 0, 0));
         Knees[Side]->SetRelativeRotation(FRotator(-2.f * Bend, 0, 0));
-        Ankles[Side]->SetRelativeRotation(FRotator(Bend - Aim, 0, 0));
+        Ankles[Side]->SetRelativeRotation(FRotator(Bend - LegAngle, 0, 0));
         Shoulders[Side]->SetRelativeRotation(FRotator(-Along * WalkBlend * (Side == 0 ? 17.f : 6.f), 0, 0));
     }
 }

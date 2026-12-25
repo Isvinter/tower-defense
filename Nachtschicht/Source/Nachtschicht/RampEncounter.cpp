@@ -240,6 +240,7 @@ void ARampEncounter::ResetAttack()
 {
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
+        Pilot->ResetEquipment();
         Pilot->ReturnToStart();
     }
     Gate.Restore();
@@ -436,14 +437,19 @@ void ARampEncounter::StepWave(float Seconds)
         Limit = FMath::Max(0.f, R.Distance - 405.f);
     }
     UpdatePoses(Seconds);
+    if (Pilot && Core.Health) Pilot->StepCannon(Seconds);
     for (int32 Site : Built)
     {
         AAutocannon* Gun = Turrets[Site];
         AAlienRunner* Target = Core.Health ? SelectTarget(*Gun) : nullptr;
         Gun->UpdateWeapon(Seconds, Target);
-        if (Target && !Target->IsAlive()) ++Killed;
     }
 
+    Killed = 0;
+    for (int32 I = 0; I < Launched; ++I)
+    {
+        if (!Runners[I].Actor->IsAlive()) ++Killed;
+    }
     const int32 PreviousLead = Lead;
     ERampPhase Combat = Gate.Health ? ERampPhase::Approach : ERampPhase::Breach;
     for (int32 I = 0; I < Launched; ++I)
@@ -467,6 +473,10 @@ void ARampEncounter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (bOpenPlan && Phase == ERampPhase::Ready) OpenPlan();
+    if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
+    {
+        Pilot->UpdateControls(*this, DeltaSeconds);
+    }
     AnimationTime += DeltaSeconds;
     UpdateImpact(DeltaSeconds);
     if (IsRunning() && !bDrill)

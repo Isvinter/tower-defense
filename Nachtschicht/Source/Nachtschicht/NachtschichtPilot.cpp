@@ -75,6 +75,10 @@ void ANachtschichtPilot::SetupPlayerInputComponent(UInputComponent* Input)
     {
         LocalInput->AddMappingContext(PilotControls, 0);
     }
+    Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ANachtschichtPilot::StartFire);
+    Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &ANachtschichtPilot::StopFire);
+    Input->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ANachtschichtPilot::PreviewLeap);
+    Input->BindKey(EKeys::RightMouseButton, IE_Released, this, &ANachtschichtPilot::ReleaseLeap);
     auto* Enhanced = CastChecked<UEnhancedInputComponent>(Input);
     Enhanced->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ANachtschichtPilot::Move);
     Enhanced->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ANachtschichtPilot::Zoom);
@@ -120,7 +124,9 @@ void ANachtschichtPilot::Tick(float DeltaSeconds)
         FocusOn(nullptr);
     }
     CameraArm->TargetArmLength = FMath::FInterpTo(CameraArm->TargetArmLength, DesiredDistance, DeltaSeconds, 10.f);
+    UpdateEffects(DeltaSeconds);
     AnimateExosuit(DeltaSeconds);
+    UpdateBarrel();
 }
 
 void ANachtschichtPilot::FocusOn(AActor* Target)
@@ -148,6 +154,8 @@ void ANachtschichtPilot::ShowOverview(const FVector& Center)
 bool ANachtschichtPilot::ReturnToStart()
 {
     FocusOn(nullptr);
+    EndLeap();
+    GetCharacterMovement()->ClearAccumulatedForces();
     if (TeleportTo(SpawnTransform.GetLocation(), SpawnTransform.Rotator()))
     {
         GetCharacterMovement()->StopMovementImmediately();
