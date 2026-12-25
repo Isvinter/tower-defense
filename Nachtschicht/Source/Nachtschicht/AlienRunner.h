@@ -19,13 +19,12 @@ public:
     FVector GetAimPoint() const;
     static FVector AimAlongRoute(const USplineComponent& Route, float Distance);
     void ApplyHit(int32 Damage);
-    void Restore();
+    void Restore(int32 NewMaxHealth = 100);
     int32 GetHealth() const { return Health; }
     int32 GetMaxHealth() const { return MaxHealth; }
     bool IsAlive() const { return Health > 0; }
 
 private:
-    UPROPERTY(EditDefaultsOnly, Category="Runner", meta=(ClampMin="1"))
     int32 MaxHealth = 100;
 
     int32 Health = 0;

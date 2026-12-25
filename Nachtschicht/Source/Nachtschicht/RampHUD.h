@@ -17,6 +17,7 @@ public:
     virtual void NotifyHitBoxClick(FName BoxName) override;
 
 private:
+    void DrawMission(const ARampEncounter& Trial, float Scale, float FontScale);
     void DrawPlan(const ARampEncounter& Trial, float Scale, float FontScale);
     bool bPlanning = false;
     TWeakObjectPtr<ARampEncounter> Encounter;

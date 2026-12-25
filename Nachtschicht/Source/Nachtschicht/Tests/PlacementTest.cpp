@@ -56,6 +56,7 @@ namespace
             switch (Step)
             {
             case 0:
+                if (!Trial->IsDrill()) Trial->ToggleDrill();
                 Start = Now;
                 for (int32 I = 0; I < 4; ++I) if (Trial->IsBuilt(I)) Trial->ToggleSite(I);
                 if (!Trial->IsDefenseEnabled()) Press(EKeys::T);

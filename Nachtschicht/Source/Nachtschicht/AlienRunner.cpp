@@ -101,8 +101,9 @@ FVector AAlienRunner::GetAimPoint() const
     return GetActorLocation() + GetActorUpVector() * ThoraxHeight;
 }
 
-void AAlienRunner::Restore()
+void AAlienRunner::Restore(int32 NewMaxHealth)
 {
+    MaxHealth = NewMaxHealth;
     Health = MaxHealth;
     HitTime = -1.f;
 }

@@ -63,6 +63,7 @@ namespace
             switch (Step)
             {
             case 0:
+                if (!Trial->IsDrill()) Trial->ToggleDrill();
                 Start = Now;
                 Test.TestNotNull(TEXT("Encounter HUD"), Cast<ARampHUD>(PC->GetHUD()));
                 Test.TestTrue(TEXT("Ready at valley entrance"), Phase == ERampPhase::Ready && P.Y < -4000);
