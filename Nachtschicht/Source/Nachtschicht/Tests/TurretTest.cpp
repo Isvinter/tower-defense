@@ -45,6 +45,7 @@ namespace
             };
             if (!bStarted)
             {
+                if (!Trial->IsDrill()) Trial->ToggleDrill();
                 // Isolate B for the original single-turret regression.
                 if (!Trial->IsBuilt(0)) Trial->ToggleSite(0);
                 if (!Trial->IsBuilt(1)) Trial->ToggleSite(1);

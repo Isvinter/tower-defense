@@ -148,13 +148,13 @@ EFireControl AAutocannon::CheckShot(const FVector& AimPoint) const
 void AAutocannon::UpdateWeapon(float DeltaSeconds, AAlienRunner* Target)
 {
     if (ShotAge < EffectDuration) UpdateEffects(DeltaSeconds);
+    Cooldown = FMath::Max(0.f, Cooldown) - DeltaSeconds;
     if (!bEnabled || !Target)
     {
         Status = bEnabled ? EFireControl::Standby : EFireControl::Offline;
         return;
     }
 
-    Cooldown = FMath::Max(0.f, Cooldown) - DeltaSeconds;
     const FVector Aim = Target->GetAimPoint();
     Status = CheckShot(Aim);
     if (Status != EFireControl::Firing)

@@ -39,7 +39,35 @@ struct FRampSample
 
 enum class ERampPhase : uint8
 {
-    Ready, Approach, BiteGate, Breach, BiteCore, Defeat, Victory
+    Ready, Approach, BiteGate, Breach, BiteCore, AwaitSample, TimedOut, Defeat, Victory
+};
+
+// Sample time is independent of whether any runners are still alive.
+struct FRampMission
+{
+    static constexpr double Window = 60.;
+    static constexpr double Duration = 3.;
+    double Time = 0.;
+    double Scan = 0.;
+    double GateLostAt = 0.;
+    bool HasSample() const { return Scan >= Duration; }
+    void Advance(double Seconds, bool bInRange);
+    ERampPhase Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const;
+};
+
+USTRUCT()
+struct FRampRunner
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    TObjectPtr<AAlienRunner> Actor;
+
+    float Distance = 0.f;
+    float BiteClock = 0.f;
+    float WalkBlend = 0.f;
+    float ImpactAge = 1.f;
+    float DeadTime = 0.f;
 };
 
 UCLASS()
@@ -53,7 +81,17 @@ public:
     ERampPhase GetPhase() const { return Phase; }
     const FRampTarget& GetGate() const { return Gate; }
     const FRampTarget& GetCore() const { return Core; }
-    const AAlienRunner* GetRunner() const { return Runner; }
+    const AAlienRunner* GetRunner() const;
+    const TArray<FRampRunner>& GetRunners() const { return Runners; }
+    int32 GetLaunched() const { return Launched; }
+    int32 GetRemaining() const { return Total() - Killed; }
+    int32 Total() const { return bDrill ? 1 : WaveSize; }
+    bool IsDrill() const { return bDrill; }
+    void ToggleDrill();
+    bool IsRunning() const;
+    const FRampMission& GetMission() const { return Mission; }
+    FVector GetScanCenter() const { return GetActorTransform().TransformPosition(ScanCenter); }
+    float GetScanRadius() const { return ScanRadius; }
     static constexpr int32 SiteCount = 4;
     static constexpr int32 Budget = 2;
     AAutocannon* GetTurret(int32 Site) const { return Turrets.IsValidIndex(Site) ? Turrets[Site].Get() : nullptr; }
@@ -64,7 +102,7 @@ public:
     const TArray<FRampSample>& GetCoverage() const { return Coverage; }
     const FRampSample& GetCheckpoint(int32 Index) const { return Coverage[Checkpoints[Index]]; }
     const FString& GetPlanHint() const { return PlanHint; }
-    float GetDistance() const { return Distance; }
+    float GetDistance() const { return Runners.IsEmpty() ? 0.f : Runners[Lead].Distance; }
 
 protected:
     virtual void BeginPlay() override;
@@ -78,7 +116,12 @@ private:
     void ChooseSite(FKey Key);
     void RefreshPlan();
     void OpenPlan();
-    void Strike(FRampTarget& Target);
+    void Strike(FRampTarget& Target, FRampRunner& Runner);
+    void PrepareWave();
+    void StepWave(float Seconds);
+    void MoveRunner(FRampRunner& Runner, float Seconds, float Limit);
+    AAlienRunner* SelectTarget(const AAutocannon& Gun) const;
+    void UpdatePoses(float Seconds);
     void UpdateImpact(float DeltaSeconds);
 
     UPROPERTY(VisibleAnywhere, Category="Encounter")
@@ -99,8 +142,30 @@ private:
     UPROPERTY(EditAnywhere, Category="Encounter", meta=(ClampMin="1"))
     int32 BiteDamage = 20;
 
+    UPROPERTY(EditAnywhere, Category="Wave", meta=(ClampMin="1", ClampMax="12"))
+    int32 WaveSize = 12;
+
+    UPROPERTY(EditAnywhere, Category="Wave", meta=(ClampMin="1", Units="s"))
+    float SpawnInterval = 3.f;
+
+    UPROPERTY(EditAnywhere, Category="Wave", meta=(ClampMin="1"))
+    int32 WaveHealth = 70;
+
+    UPROPERTY(EditInstanceOnly, Category="Scan", meta=(MakeEditWidget="true"))
+    FVector ScanCenter = FVector(3210, -2010, 800);
+
+    UPROPERTY(EditAnywhere, Category="Scan", meta=(ClampMin="1", Units="cm"))
+    float ScanRadius = 450.f;
+
     UPROPERTY(Transient)
-    TObjectPtr<AAlienRunner> Runner;
+    TArray<FRampRunner> Runners;
+
+    FRampMission Mission;
+    double WaveRemainder = 0.;
+    int32 Launched = 0;
+    int32 Killed = 0;
+    int32 Lead = 0;
+    bool bDrill = false;
 
     UPROPERTY(EditInstanceOnly, Category="Encounter")
     TArray<TObjectPtr<AAutocannon>> Turrets;
@@ -120,10 +185,7 @@ private:
 
     ERampPhase Phase = ERampPhase::Ready;
     float GateStop = 0.f;
-    float Distance = 0.f;
-    float WalkBlend = 0.f;
-    float BiteClock = 0.f;
-    float Elapsed = 0.f;
+    float AnimationTime = 0.f;
     float ImpactAge = 1.f;
     bool bShattered = false;
 };

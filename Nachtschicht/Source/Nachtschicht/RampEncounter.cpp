@@ -10,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
@@ -89,12 +90,14 @@ void ARampEncounter::BeginPlay()
 
     // The final two spline points mark the striking positions at the gate and core.
     GateStop = Route->GetDistanceAlongSplineAtSplinePoint(Count - 2);
-    Runner = GetWorld()->SpawnActor<AAlienRunner>();
-    Runner->Restore();
+    for (int32 I = 0; I < WaveSize; ++I)
+    {
+        Runners.AddDefaulted_GetRef().Actor = GetWorld()->SpawnActor<AAlienRunner>();
+    }
     Gate.Restore();
     Core.Restore();
     RefreshPlan();
-    Runner->Pose(*Route, 0, 0, 0, 0, 0);
+    PrepareWave();
 
     if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
     {
@@ -104,6 +107,7 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::F, IE_Pressed, this, &ARampEncounter::ToggleFocus);
         InputComponent->BindKey(EKeys::B, IE_Pressed, this, &ARampEncounter::ToggleOverview);
         InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurrets);
+        InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ARampEncounter::ToggleDrill);
         for (const FKey& Key : SiteKeys)
         {
             InputComponent->BindKey(Key, IE_Pressed, this, &ARampEncounter::ChooseSite);
@@ -210,14 +214,16 @@ void ARampEncounter::StartAttack()
         PlanHint = TEXT("Zwei Plätze zum Starten wählen");
         return;
     }
+    Launched = 1;
     Phase = ERampPhase::Approach;
 }
 
 void ARampEncounter::ToggleFocus()
 {
+    if (!GetRemaining() || !GetRunner()->IsAlive()) return;
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
-        Pilot->FocusOn(Pilot->IsTracking() ? nullptr : Runner.Get());
+        Pilot->FocusOn(Pilot->IsTracking() ? nullptr : Runners[Lead].Actor.Get());
     }
 }
 
@@ -239,22 +245,22 @@ void ARampEncounter::ResetAttack()
     Gate.Restore();
     Core.Restore();
     RefreshPlan();
-    Runner->Restore();
-    Distance = BiteClock = Elapsed = WalkBlend = 0.f;
     Phase = ERampPhase::Ready;
     OpenPlan();
     ImpactAge = 1.f;
     Flash->SetIntensity(0.f);
     for (UStaticMeshComponent* Piece : Fragments) Piece->SetVisibility(false);
-    Runner->Pose(*Route, 0, 0, 0, 0, 0);
+    PrepareWave();
 }
 
-void ARampEncounter::Strike(FRampTarget& Target)
+void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner)
 {
+    Runner.ImpactAge = 0.f;
     Target.ApplyHit(BiteDamage);
     bShattered = Target.Health == 0;
+    if (bShattered && &Target == &Gate) Mission.GateLostAt = Mission.Time;
     ImpactAge = 0.f;
-    const FTransform Contact = Route->GetTransformAtDistanceAlongSpline(Distance, ESplineCoordinateSpace::World);
+    const FTransform Contact = Route->GetTransformAtDistanceAlongSpline(Runner.Distance, ESplineCoordinateSpace::World);
     Flash->SetWorldLocation(Contact.TransformPositionNoScale(FVector(225, 0, 125)));
     for (UStaticMeshComponent* Piece : Fragments) Piece->SetVisibility(true);
 }
@@ -283,57 +289,204 @@ void ARampEncounter::UpdateImpact(float DeltaSeconds)
     }
 }
 
+void FRampMission::Advance(double Seconds, bool bInRange)
+{
+    const double Available = FMath::Clamp(Window - Time, 0., Seconds);
+    Time += Seconds;
+    if (HasSample()) return;
+    Scan = bInRange ? Scan + Available : 0.;
+    if (Scan >= Duration - 1.e-6) Scan = Duration;
+}
+
+ERampPhase FRampMission::Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const
+{
+    if (!bCoreIntact) return ERampPhase::Defeat;
+    if (bDrill || HasSample()) return bCleared ? ERampPhase::Victory : Combat;
+    if (Time >= Window - 1.e-6) return ERampPhase::TimedOut;
+    return bCleared ? ERampPhase::AwaitSample : Combat;
+}
+
+const AAlienRunner* ARampEncounter::GetRunner() const
+{
+    return Runners.IsValidIndex(Lead) ? Runners[Lead].Actor.Get() : nullptr;
+}
+
+bool ARampEncounter::IsRunning() const
+{
+    return Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat
+        && Phase != ERampPhase::TimedOut && Phase != ERampPhase::Victory;
+}
+
+void ARampEncounter::ToggleDrill()
+{
+    if (Phase != ERampPhase::Ready) return;
+    bDrill = !bDrill;
+    PrepareWave();
+}
+
+void ARampEncounter::PrepareWave()
+{
+    Mission = {};
+    WaveRemainder = 0.;
+    Lead = Launched = Killed = 0;
+    AnimationTime = 0.f;
+    for (int32 I = 0; I < Runners.Num(); ++I)
+    {
+        AAlienRunner* Actor = Runners[I].Actor;
+        Runners[I] = FRampRunner();
+        Runners[I].Actor = Actor;
+        Actor->Restore(bDrill ? 100 : WaveHealth);
+        Actor->SetActorHiddenInGame(I != 0);
+    }
+    Runners[0].Actor->Pose(*Route, 0, 0, 0, 0, 0);
+}
+
+void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
+{
+    // Queue behind the preceding survivor. Only the front runner can bite.
+    while (Seconds > 0.f && Core.Health > 0)
+    {
+        const float Stop = Gate.Health ? GateStop : Route->GetSplineLength();
+        const float End = FMath::Min(Stop, Limit);
+        const float TravelTime = FMath::Max(0.f, End - Runner.Distance) / Speed;
+        if (Seconds < TravelTime)
+        {
+            Runner.Distance += Speed * Seconds;
+            return;
+        }
+        Runner.Distance = End;
+        if (End < Stop) return;
+        Seconds -= TravelTime;
+        const float UntilHit = BiteInterval - Runner.BiteClock;
+        if (Seconds < UntilHit)
+        {
+            Runner.BiteClock += Seconds;
+            return;
+        }
+        Seconds -= UntilHit;
+        Runner.BiteClock = 0.f;
+        Strike(Gate.Health ? Gate : Core, Runner);
+    }
+}
+
+AAlienRunner* ARampEncounter::SelectTarget(const AAutocannon& Gun) const
+{
+    // No overtaking. Spawn order also breaks ties. Keep the first blocker
+    // for the HUD if no live target has a clear shot.
+    AAlienRunner* First = nullptr;
+    for (int32 I = 0; I < Launched; ++I)
+    {
+        AAlienRunner* Candidate = Runners[I].Actor;
+        if (!Candidate->IsAlive()) continue;
+        if (!First) First = Candidate;
+        if (Gun.CheckShot(Candidate->GetAimPoint()) == EFireControl::Firing) return Candidate;
+    }
+    return First;
+}
+
+void ARampEncounter::UpdatePoses(float Seconds)
+{
+    for (int32 I = 0; I < FMath::Max(1, Launched); ++I)
+    {
+        FRampRunner& R = Runners[I];
+        if (R.Actor->IsHidden()) continue;
+        if (!R.Actor->IsAlive())
+        {
+            R.DeadTime += Seconds;
+            if (!bDrill && R.DeadTime > 2.f)
+            {
+                R.Actor->SetActorHiddenInGame(true);
+                continue;
+            }
+        }
+        if (!IsRunning() || !R.Actor->IsAlive())
+        {
+            R.WalkBlend = FMath::Max(0.f, R.WalkBlend - 7.f * Seconds);
+            R.BiteClock = 0.f;
+        }
+        R.ImpactAge += Seconds;
+        R.Actor->Pose(*Route, R.Distance, AnimationTime, R.BiteClock / BiteInterval,
+            FMath::Max(0.f, 1.f - 2.f * R.ImpactAge), R.WalkBlend);
+    }
+}
+
+void ARampEncounter::StepWave(float Seconds)
+{
+    auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0));
+    const FVector Center = GetScanCenter();
+    const bool bScanning = !bDrill && Pilot && Pilot->GetCharacterMovement()->IsMovingOnGround()
+        && FVector::DistSquared2D(Pilot->GetActorLocation(), Center) <= FMath::Square(ScanRadius)
+        && FMath::Abs(Pilot->GetCharacterMovement()->GetActorFeetLocation().Z - Center.Z) < 120.f;
+    Mission.Advance(Seconds, bScanning);
+
+    const int32 Previous = Launched;
+    while (Launched < Total() && Mission.Time >= Launched * SpawnInterval - 1.e-6)
+    {
+        Runners[Launched++].Actor->SetActorHiddenInGame(false);
+    }
+    float Limit = Route->GetSplineLength();
+    for (int32 I = 0; I < Launched; ++I)
+    {
+        FRampRunner& R = Runners[I];
+        if (!R.Actor->IsAlive()) continue;
+        const float Old = R.Distance;
+        const float MoveTime = I < Previous ? Seconds : FMath::Max(0.f, float(Mission.Time - I*SpawnInterval));
+        MoveRunner(R, MoveTime, Limit);
+        R.WalkBlend = FMath::FInterpConstantTo(R.WalkBlend, R.Distance > Old ? 1.f : 0.f, Seconds, 7.f);
+        Limit = FMath::Max(0.f, R.Distance - 405.f);
+    }
+    UpdatePoses(Seconds);
+    for (int32 Site : Built)
+    {
+        AAutocannon* Gun = Turrets[Site];
+        AAlienRunner* Target = Core.Health ? SelectTarget(*Gun) : nullptr;
+        Gun->UpdateWeapon(Seconds, Target);
+        if (Target && !Target->IsAlive()) ++Killed;
+    }
+
+    const int32 PreviousLead = Lead;
+    ERampPhase Combat = Gate.Health ? ERampPhase::Approach : ERampPhase::Breach;
+    for (int32 I = 0; I < Launched; ++I)
+    {
+        const FRampRunner& R = Runners[I];
+        if (!R.Actor->IsAlive()) continue;
+        Lead = I;
+        if (R.Distance >= (Gate.Health ? GateStop : Route->GetSplineLength()))
+            Combat = Gate.Health ? ERampPhase::BiteGate : ERampPhase::BiteCore;
+        break;
+    }
+    if (Pilot && Pilot->IsTracking())
+    {
+        if (!GetRemaining() && !bDrill) Pilot->ShowOverview(Route->Bounds.Origin);
+        else if (Lead != PreviousLead) Pilot->FocusOn(Runners[Lead].Actor);
+    }
+    Phase = Mission.Resolve(Combat, Core.Health > 0, GetRemaining() == 0, bDrill);
+}
+
 void ARampEncounter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (bOpenPlan && Phase == ERampPhase::Ready) OpenPlan();
-    Elapsed += DeltaSeconds;
+    AnimationTime += DeltaSeconds;
     UpdateImpact(DeltaSeconds);
-
-    // Carry spare frame time into the next phase. A hit can only happen at a stop.
-    float Remaining = DeltaSeconds;
-    while (Remaining > 0.f && Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat && Phase != ERampPhase::Victory)
+    if (IsRunning() && !bDrill)
     {
-        const bool bGateIntact = Gate.Health > 0;
-        if (Phase == ERampPhase::Approach || Phase == ERampPhase::Breach)
+        // Keep the order of bites and killing blows independent of render FPS.
+        constexpr double Step = 1. / 120.;
+        WaveRemainder += DeltaSeconds;
+        while (WaveRemainder >= Step && IsRunning())
         {
-            const float Stop = bGateIntact ? GateStop : Route->GetSplineLength();
-            const float TravelTime = (Stop - Distance) / Speed;
-            if (Remaining < TravelTime)
-            {
-                Distance += Speed * Remaining;
-                break;
-            }
-            Distance = Stop;
-            Remaining -= TravelTime;
-            Phase = bGateIntact ? ERampPhase::BiteGate : ERampPhase::BiteCore;
-        }
-        else
-        {
-            const float UntilHit = BiteInterval - BiteClock;
-            if (Remaining < UntilHit)
-            {
-                BiteClock += Remaining;
-                break;
-            }
-            Remaining -= UntilHit;
-            BiteClock = 0.f;
-            FRampTarget& Target = bGateIntact ? Gate : Core;
-            Strike(Target);
-            if (!Target.Health) Phase = bGateIntact ? ERampPhase::Breach : ERampPhase::Defeat;
+            WaveRemainder -= Step;
+            StepWave(Step);
         }
     }
-    const bool bMoving = Phase == ERampPhase::Approach || Phase == ERampPhase::Breach;
-    WalkBlend = FMath::FInterpConstantTo(WalkBlend, bMoving ? 1.f : 0.f, DeltaSeconds, 7.f);
-    Runner->Pose(*Route, Distance, Elapsed, BiteClock / BiteInterval, FMath::Max(0.f, 1.f - 2.f * ImpactAge), WalkBlend);
-    for (int32 Site : Built)
+    else if (IsRunning())
     {
-        const bool bActive = Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat && Runner->IsAlive();
-        Turrets[Site]->UpdateWeapon(DeltaSeconds, bActive ? Runner.Get() : nullptr);
-        if (bActive && !Runner->IsAlive())
-        {
-            Phase = ERampPhase::Victory;
-            BiteClock = 0.f;
-        }
+        StepWave(DeltaSeconds);
+    }
+    else
+    {
+        UpdatePoses(DeltaSeconds);
+        for (int32 Site : Built) Turrets[Site]->UpdateWeapon(DeltaSeconds, nullptr);
     }
 }

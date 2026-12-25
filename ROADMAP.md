@@ -2,7 +2,16 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 25. Dezember 2026** · Auf `L_Rampe` in [Nachtschicht](Nachtschicht/Nachtschicht.uproject) lassen sich zwei Kanonen auf vier Plätze verteilen. Alle sechs Paare stoppen den ersten Läufer. Wie früh sie ihn erwischen, hängt von den Schussfeldern ab. [Build, Tests und Speicherplanung](TDD.md#linux-check)
+**Stand vom 25. Dezember 2026** · Auf `L_Rampe` in [Nachtschicht](Nachtschicht/Nachtschicht.uproject) greifen zwölf Läufer an. Während die Türme den Kern schützen, muss der Pilot am Gegenhang eine Probe nehmen. [Build, Tests und Speicherplanung](TDD.md#linux-check)
+
+**Spieltest · 1f Welle und Probe**
+
+1. Nach **Play** die Plätze A und D mit **1** und **4** wählen. Die **Leertaste** startet Welle und Scanfenster gleichzeitig.
+2. Mit **S + D** vom Kern über den Steg laufen. Am Knick D halten und von S auf W wechseln. Auf dem Gegenhang beim hellen Mast im markierten Kreis drei Sekunden bleiben. Der Scan beginnt automatisch. Wer den Kreis zu früh verlässt, muss neu ansetzen.
+3. Sobald „PROBE GESICHERT“ erscheint, mit **B** die Verteidigung beobachten. Der Kern muss die ganze Welle überstehen. Die 60 Sekunden gelten nur für die Probe. Ist die Welle zuerst vorbei, bleibt die restliche Zeit für den Scan.
+4. Zum Vergleich mit **R** zurücksetzen. Mit **4** den Turm am Tor entfernen und mit **3** ins Tal versetzen. Wann kommt der erste Läufer durch? Der Pilot bekommt seine Waffe und den Kraftsprung in Schritt 1g.
+
+**V** wechselt vor dem Start zwischen Welle und Einzeltest. Für die folgenden Versuche 1e bis 1c den Einzeltest wählen. **R** behält Modus, Aufstellung und die Einstellung der Geschütze bei.
 
 **Spieltest · 1e Platzwahl**
 
@@ -32,9 +41,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 1f Welle und Probe**
+**Nächster Schritt · 1g Eingreifen**
 
-Mehrere Läufer nacheinander starten und das Zeitfenster für die Probe am Messpunkt öffnen. Das Zeitfenster bleibt auch nach einer früh abgewehrten Welle bestehen.
+Mit Maschinenkanone und Kraftsprung nach dem Scan zur Rampe zurückkehren. Als ersten Rettungsversuch A+C spielen. Ohne den Piloten zerstört dort der letzte Läufer den Kern.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -52,7 +61,7 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 1c · Ein Läufer | Ein Gegner folgt der Route, durchbricht die feste Mauer und zerstört den ungeschützten Kern. Ein Neustart setzt alles zurück. |
 | ☑ | 1d · Ein Turm | Der Turm trifft einen sichtbaren Läufer. Hinter der Felsrippe schweigt er. |
 | ☑ | 1e · Platzwahl | Zwei Türme lassen sich auf vier Plätze verteilen. Vorschau und tatsächlicher Beschuss stimmen an den drei Prüfpunkten überein. |
-| ☐ | 1f · Welle und Probe | Angriff und Scanfenster beginnen gemeinsam. Eine früh gewonnene Welle lässt dem Piloten die restliche Zeit für die Probe. |
+| ☑ | 1f · Welle und Probe | Angriff und Scanfenster beginnen gemeinsam. Eine früh gewonnene Welle lässt dem Piloten die restliche Zeit für die Probe. |
 | ☐ | 1g · Eingreifen | Mit Maschinenkanone und Kraftsprung kann der Pilot nach dem Scan zur Mauer zurückkehren und einen Durchbruch abfangen. |
 | ☐ | 1h · Vergleich | Alle sechs Aufstellungen sind im [Testprotokoll](TDD.md) erfasst. Eine hält allein, eine schwächere lässt sich mit Eingreifen retten. |
 | ☐ | 1i · Spielbarer Stand | Die Karte startet unter Linux außerhalb des Editors. Ein zweiter Durchgang ist ohne Editor möglich. |

@@ -53,6 +53,7 @@ void ARampHUD::DrawHUD()
         if (bPlanning) PlayerOwner->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
         else PlayerOwner->SetInputMode(FInputModeGameOnly());
     }
+    if (!Trial->IsDrill()) DrawMission(*Trial, Scale, FontScale);
     if (bPlanning)
     {
         DrawPlan(*Trial, Scale, FontScale);
@@ -63,6 +64,8 @@ void ARampHUD::DrawHUD()
         switch (Phase)
         {
         case ERampPhase::Ready:    Status = TEXT("LÄUFER   /   BEREIT"); break;
+        case ERampPhase::AwaitSample: Status = TEXT("WELLE ABGEWEHRT"); break;
+        case ERampPhase::TimedOut: Status = TEXT("PROBE VERPASST"); break;
         case ERampPhase::Approach: Status = TEXT("LÄUFER IM ANMARSCH"); break;
         case ERampPhase::BiteGate: Status = TEXT("TOR UNTER ANGRIFF"); break;
         case ERampPhase::Breach:   Status = TEXT("TOR DURCHBROCHEN"); break;
@@ -70,7 +73,8 @@ void ARampHUD::DrawHUD()
         case ERampPhase::Defeat:   Status = TEXT("STATION VERLOREN"); break;
         case ERampPhase::Victory:  Status = TEXT("ANGRIFF ABGEWEHRT"); break;
         }
-        const FLinearColor Accent = Phase == ERampPhase::Ready || Phase == ERampPhase::Victory ? Ice : Alarm;
+        if (!Trial->IsDrill() && Phase == ERampPhase::Victory) Status = TEXT("AUFTRAG ERFÜLLT");
+        const FLinearColor Accent = bReady || Phase == ERampPhase::Victory || Phase == ERampPhase::AwaitSample ? Ice : Alarm;
         const float PanelHeight = 135.f + 31.f * Count;
         DrawRect(Panel, 22*Scale, 22*Scale, 305*Scale, PanelHeight*Scale);
         DrawRect(Accent, 22*Scale, 22*Scale, 3*Scale, PanelHeight*Scale);
@@ -84,7 +88,10 @@ void ARampHUD::DrawHUD()
         };
         Bar(TEXT("TOR"), Trial->GetGate().Health, Trial->GetGate().MaxHealth, 65, Amber);
         Bar(TEXT("KERN"), Trial->GetCore().Health, Trial->GetCore().MaxHealth, 92, Ice);
-        Bar(TEXT("LÄUFER"), Trial->GetRunner()->GetHealth(), Trial->GetRunner()->GetMaxHealth(), 119, Alarm);
+        if (Trial->IsDrill())
+            Bar(TEXT("LÄUFER"), Trial->GetRunner()->GetHealth(), Trial->GetRunner()->GetMaxHealth(), 119, Alarm);
+        else
+            Bar(TEXT("ÜBRIG"), Trial->GetRemaining(), Trial->Total(), 119, Alarm);
         if (Count) DrawRect(FLinearColor(.07f,.1f,.14f), 39*Scale, 147*Scale, 265*Scale, Scale);
         int32 Row = 0;
         for (int32 Site = 0; Site < ARampEncounter::SiteCount; ++Site)
@@ -113,9 +120,13 @@ void ARampHUD::DrawHUD()
     {
         if (Count < ARampEncounter::Budget) Prompt = TEXT("[1–4]  Plätze wählen");
         else if (bPlanning) Prompt += TEXT("      [1–4]  Umbauen");
+        Prompt += Trial->IsDrill() ? TEXT("      [V]  Zur Welle") : TEXT("      [V]  Einzeltest");
         Prompt += Trial->IsDefenseEnabled() ? TEXT("      [T]  Türme aus") : TEXT("      [T]  Türme an");
     }
-    Prompt += bTracking ? TEXT("      [F]  Zum Piloten") : TEXT("      [F]  Läufer verfolgen");
+    if (Trial->GetRemaining() && Trial->GetRunner()->IsAlive())
+    {
+        Prompt += bTracking ? TEXT("      [F]  Zum Piloten") : TEXT("      [F]  Läufer verfolgen");
+    }
     Prompt += Pilot && Pilot->IsOverview() ? TEXT("      [B]  Zum Piloten")
                                            : (bReady ? TEXT("      [B]  Bauplanung") : TEXT("      [B]  Überblick"));
     GetTextSize(Prompt, Width, Height, Font, FontScale);
@@ -126,7 +137,7 @@ void ARampHUD::DrawHUD()
     DrawText(Prompt, Text, Left, Canvas->SizeY - 53*Scale, Font, FontScale*Fit);
 
     // Keep an unobtrusive bearing on the runner even when the valley is off screen.
-    if (!bPlanning && !bTracking && Phase != ERampPhase::Defeat && Phase != ERampPhase::Victory)
+    if (!bPlanning && !bTracking && Trial->IsRunning() && Trial->GetRunner()->IsAlive())
     {
         const FVector Screen = Project(Trial->GetRunner()->GetAimPoint() + FVector(0, 0, 150));
         const float X = FMath::Clamp(float(Screen.X), 16*Scale, Canvas->SizeX - 16*Scale);
@@ -271,4 +282,105 @@ void ARampHUD::DrawPlan(const ARampEncounter& Trial, float S, float FontScale)
         Label(TEXT("1 Turm"), 134, 386, Ice, .93f);
         Label(TEXT("2 Türme"), 241, 386, Amber, .93f);
     }
+}
+
+void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale)
+{
+    const auto& Mission = Trial.GetMission();
+    const auto Phase = Trial.GetPhase();
+    const bool bReady = Phase == ERampPhase::Ready;
+    const bool bDone = Mission.HasSample();
+    const bool bExpired = Phase == ERampPhase::TimedOut;
+    const bool bEnded = !bReady && !Trial.IsRunning();
+    const double Seconds = FMath::Max(0., FRampMission::Window - Mission.Time);
+    const FLinearColor Green(.15f, 1.f, .52f);
+    const FLinearColor Color = bDone ? Green : (Seconds <= 10. ? Alarm : Ice);
+    UFont* Font = GEngine->GetMediumFont();
+
+    for (int32 I = 0; I < Trial.GetLaunched(); ++I)
+    {
+        const auto* Enemy = Trial.GetRunners()[I].Actor.Get();
+        if (!Enemy->IsAlive()) continue;
+        const FVector P = Project(Enemy->GetAimPoint() + FVector(0,0,180));
+        if (P.Z <= 0.) continue;
+        DrawRect(Panel, P.X-21*S, P.Y-6*S, 42*S, 6*S);
+        DrawRect(Alarm, P.X-20*S, P.Y-5*S, 40*S*Enemy->GetHealth()/Enemy->GetMaxHealth(), 4*S);
+    }
+
+    // The projected circle is the same radius and position as the ground check.
+    if (!bEnded && !bDone)
+    {
+        const FVector Center = Trial.GetScanCenter() + FVector(0,0,8);
+        const FVector Mark = Project(Center);
+        const float X = FMath::Clamp(float(Mark.X), 100*S, Canvas->SizeX - 100*S);
+        const FVector Top = Project(Center + FVector(0,0,550));
+        const float Y = FMath::Clamp(float(Top.Y) - 28*S, 213*S, Canvas->SizeY - 122*S);
+        if (Mark.Z > 0. && Mark.X > 0 && Mark.X < Canvas->SizeX && Mark.Y > 0 && Mark.Y < Canvas->SizeY)
+        {
+            constexpr int32 Steps = 72;
+            FVector Prev = Project(Center + FVector(Trial.GetScanRadius(),0,0));
+            for (int32 I = 1; I <= Steps; ++I)
+            {
+                const float Angle = I * 2.f * UE_PI / Steps;
+                const FVector P = Project(Center + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0) * Trial.GetScanRadius());
+                const bool bFilled = I <= Mission.Scan * Steps / FRampMission::Duration;
+                if (bFilled || I % 3)
+                {
+                    DrawLine(Prev.X, Prev.Y, P.X, P.Y, Panel, 5*S);
+                    DrawLine(Prev.X, Prev.Y, P.X, P.Y, bFilled ? Green : Color, 3*S);
+                }
+                Prev = P;
+            }
+        }
+        else
+        {
+            const FVector2D Direction = FVector2D(Mark.X - X, Mark.Y - Y).GetSafeNormal();
+            const FVector2D Tip = FVector2D(X,Y) + Direction * (FMath::Abs(Direction.X)*55+27)*S;
+            const FVector2D Wing(-Direction.Y, Direction.X);
+            for (int32 Side : {-1,1})
+            {
+                const FVector2D End = Tip + (Wing*Side - Direction)*10*S;
+                DrawLine(Tip.X, Tip.Y, End.X, End.Y, Color, 4*S);
+            }
+        }
+        DrawRect(Panel, X-64*S, Y-14*S, 128*S, 28*S);
+        DrawText(TEXT("MESSPUNKT"), Color, X-47*S, Y-8*S, Font, FontScale);
+    }
+
+    const float Left = Canvas->SizeX - 346*S;
+    const float Height = bEnded ? 136.f : 109.f;
+    DrawRect(Panel, Left, 22*S, 324*S, Height*S);
+    DrawRect(Color, Left, 22*S, 3*S, Height*S);
+    auto Label = [&](const FString& Value, float Y, FLinearColor Tint)
+    {
+        DrawText(Value, Tint, Left+16*S, Y*S, Font, FontScale);
+    };
+    if (bReady)
+    {
+        Label(FString::Printf(TEXT("WELLE   /   %d LÄUFER"), Trial.Total()), 36, Ice);
+        Label(TEXT("Zum Messpunkt am Gegenhang"), 65, Text);
+        Label(TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
+        return;
+    }
+    const FString Header = bDone ? TEXT("PROBE GESICHERT") : bExpired ? TEXT("ZEIT ABGELAUFEN")
+        : bEnded ? TEXT("PROBE FEHLT") : TEXT("PROBE BERGEN");
+    Label(Header, 36, Color);
+    if (!bDone && !bEnded) DrawText(FString::Printf(TEXT("%02d s"), int32(FMath::CeilToInt(Seconds))), Color,
+                         Left+258*S, 36*S, Font, FontScale);
+    DrawRect(FLinearColor(.08,.14,.18), Left+16*S, 66*S, 289*S, 8*S);
+    DrawRect(Green, Left+16*S, 66*S, 289*S*Mission.Scan/FRampMission::Duration, 8*S);
+    if (bEnded)
+    {
+        Label(FString::Printf(TEXT("%d / %d abgewehrt    ·    %.1f s"), Trial.Total()-Trial.GetRemaining(),
+                             Trial.Total(), Mission.Time), 91, Text);
+        Label(Mission.GateLostAt > 0. ? FString::Printf(TEXT("Tor gefallen nach %.1f s"), Mission.GateLostAt)
+                                     : FString(TEXT("Tor gehalten")), 118, Muted);
+    }
+    else if (bDone)
+    {
+        Label(FString::Printf(TEXT("Läufer abgewehrt    /    %d von %d"),
+            Trial.Total()-Trial.GetRemaining(), Trial.Total()), 91, Text);
+    }
+    else if (Mission.Scan > 0.) Label(FString::Printf(TEXT("Scan läuft    /    %.1f von 3 s"), Mission.Scan), 91, Text);
+    else Label(TEXT("Am Messpunkt 3 s im Kreis bleiben"), 91, Text);
 }

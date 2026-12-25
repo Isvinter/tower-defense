@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.7 · 25. Dezember 2026**
+**Arbeitsstand 0.8 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -197,7 +197,7 @@ Der [Platzierungstest](Nachtschicht/Source/Nachtschicht/Tests/PlacementTest.cpp)
 | BD | 7,52 s | 12 + 8 |
 | CD | 7,20 s | 14 + 6 |
 
-Alle sechs Paare stoppten den einzelnen Läufer bei 30, 60 und 120 Simulationsschritten pro Sekunde. Bei AD verlieren beide Geschütze am Klippenfuß die Sicht. Ein Wechsel von D nach C schließt die Lücke und verkürzt den Kampf bei 60 Schritten/s um 3,11 Sekunden. Ob die frühere Abdeckung auch gegen eine ganze Welle hilft, bleibt offen.
+Alle sechs Paare stoppten den einzelnen Läufer bei 30, 60 und 120 Simulationsschritten pro Sekunde. Bei AD verlieren beide Geschütze am Klippenfuß die Sicht. Ein Wechsel von D nach C schließt die Lücke und verkürzt den Kampf bei 60 Schritten/s um 3,11 Sekunden. Im Wellentest aus Schritt 1f kehrt sich der Vorteil um. Dort wird die Deckung vor dem Kern wichtiger.
 
 Der Grafiktest auf der RTX 5090 prüft zusätzlich simulierte Klicks in der Liste und auf der Karte. `-PlanScreenshots` legt die Spielbilder in `Nachtschicht/Saved/Screenshots/LinuxEditor` ab.
 
@@ -206,6 +206,41 @@ Der Grafiktest auf der RTX 5090 prüft zusätzlich simulierte Klicks in der List
   -game -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
   -NoLiveCoding -UseFixedTimeStep -fps=60 -PlanScreenshots \
   -ExecCmds="Automation RunTests Nachtschicht.Placement.AllPairs;Quit"
+```
+
+### Welle und Probe · Schritt 1f
+
+Die [Rundensteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) startet mit **Leertaste** den ersten Läufer und das Scanfenster. Die Welle ist der Standard. **V** wechselt in der Planung zum Einzeltest aus Schritt 1e mit 100 Trefferpunkten und ohne Scanauftrag. **R** behält Modus, Bauplätze und Schalterstellung der Türme bei. Es setzt alle Gegner, Schüsse, Strukturen und Uhren zurück. Der Läufer am Start ist während der Planung eine Vorschau.
+
+**Angriff.** Zwölf Läufer starten im Abstand von drei Sekunden. Der letzte erscheint bei Sekunde 33. Die Figuren werden vor dem ersten Angriff erzeugt und bei einem Neustart wiederverwendet. Auf dem festen Weg halten die Läufer hintereinander mindestens 4,05 m Abstand. Nur der vorderste beißt. Jede Kanone prüft die lebenden Gegner in Startreihenfolge und wählt den vordersten mit freier Schusslinie. **F** folgt dem führenden Läufer und wechselt bei dessen Tod zum nächsten. Die normale Welle verarbeitet Bewegung, Bisse und Schüsse in festen Schritten von 1/120 s. Der Einzeltest behält seine bisherige Zeitsteuerung.
+
+**Probenentnahme.** Der Messpunkt liegt bei `(3210, -2010, 800)` relativ zu `NS_Ansturm`. Beim Versetzen des Masts auch `ScanCenter` im Actor anpassen. Im Umkreis von 4,50 m muss der Pilot drei Sekunden am Boden auf Höhe des Plateaus bleiben. Die Markierung und die Abfrage verwenden denselben Mittelpunkt und Radius. Bei einer Unterbrechung verfällt der angefangene Scan. Die geborgene Probe bleibt erhalten.
+
+**Ergebnis.** Die Probe muss spätestens bei Sekunde 60 gesichert sein. Ein zerstörter Kern entscheidet auch bei gleichzeitigem Scanabschluss gegen den Spieler. Eine früh abgewehrte Welle lässt das Scanfenster offen. Ist die Probe geborgen, darf der Kampf länger dauern. Erst nach dem letzten angekündigten Gegner und mit intaktem Kern ist der Auftrag erfüllt.
+
+**Abstimmung.** Bei 100 Trefferpunkten pro Läufer fiel in allen sechs Aufstellungen der Kern. Bei 60 blieb jedes Tor unbeschädigt. Für die Welle sind deshalb vorerst 70 Trefferpunkte eingestellt. Reichweite, Salven und Schaden der Kanonen blieben gleich. Am Actor sind `WaveSize`, `SpawnInterval` und `WaveHealth` einstellbar.
+
+**Welle ohne Eingreifen des Piloten.** Alle Zeiten ab Angriffsbeginn. Die getrennte Vergleichstabelle für die spätere Rettung mit der Pilotenwaffe bleibt offen.
+
+| Plätze | Tor fällt | Ende | Kern von 100 | Übrige Läufer |
+|---|---|---|---|---|
+| AB | 44,23 s | 49,87 s | 60 | 0 |
+| AC | 42,79 s | 53,17 s | 0 | 1 |
+| AD | 44,20 s | 49,76 s | 80 | 0 |
+| BC | 38,93 s | 49,45 s | 0 | 2 |
+| BD | 43,87 s | 50,35 s | 60 | 0 |
+| CD | 39,77 s | 50,80 s | 0 | 2 |
+
+A+C erledigt den einzelnen Läufer schneller als A+D. In der Welle fehlt C die Sicht auf die Kuppe. Bei A+C schafften die Türme 165 der 168 nötigen Treffer. Der letzte Läufer zerstörte den Kern mit 15 verbleibenden Trefferpunkten. Das ist der erste Kandidat für den Rettungsversuch in Schritt 1g.
+
+Bei 30, 60 und 120 Bildern pro simulierter Sekunde ergaben sich für jede Aufstellung dieselben Zeiten, Trefferzahlen und Kernwerte. Das ist ein Vergleich der Spielregeln bei festen Zeitschritten. Die tatsächliche Bildrate wurde nicht gemessen. Der Vulkan-Test auf der RTX 5090 mit A+D sicherte die Probe nach 15,23 s.
+
+**Prüfung.** Die [Wellentests](Nachtschicht/Source/Nachtschicht/Tests/WaveTest.cpp) decken die Zeitgrenze, gleichzeitigen Kernverlust, alle sechs Aufstellungen, den Weg mit simulierten WASD-Eingaben, Scanabbruch, eine späte Probenentnahme nach einer frühen Abwehr, Zeitablauf ohne Probe und Neustart während des Angriffs ab. Im Vergleich der Plätze wird der Pilot zum Messpunkt versetzt, um die Aufstellungen isoliert zu prüfen. Der Test `Field` läuft mit A+D über beide Stegabschnitte. Mit `-WaveScreenshots` beendet er den Versuch nach dem ersten Durchlauf und legt fünf Bilder in `Nachtschicht/Saved/Screenshots/LinuxEditor` ab.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -nullrhi -unattended -nosound -UseFixedTimeStep -fps=60 -stdout \
+  -ExecCmds="Automation RunTests Nachtschicht.Wave;Quit"
 ```
 
 ### Speicheraufteilung
