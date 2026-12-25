@@ -5,6 +5,7 @@
 #include "RampHUD.generated.h"
 
 class ARampEncounter;
+class ANachtschichtPilot;
 
 UCLASS()
 class NACHTSCHICHT_API ARampHUD : public AHUD
@@ -17,8 +18,10 @@ public:
     virtual void NotifyHitBoxClick(FName BoxName) override;
 
 private:
+    void DrawEquipment(const ANachtschichtPilot& Pilot, float Scale, float FontScale);
     void DrawMission(const ARampEncounter& Trial, float Scale, float FontScale);
     void DrawPlan(const ARampEncounter& Trial, float Scale, float FontScale);
     bool bPlanning = false;
+    bool bControlling = false;
     TWeakObjectPtr<ARampEncounter> Encounter;
 };

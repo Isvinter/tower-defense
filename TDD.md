@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.8 · 25. Dezember 2026**
+**Arbeitsstand 0.9 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -241,6 +241,24 @@ Bei 30, 60 und 120 Bildern pro simulierter Sekunde ergaben sich für jede Aufste
 ~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
   -game -nullrhi -unattended -nosound -UseFixedTimeStep -fps=60 -stdout \
   -ExecCmds="Automation RunTests Nachtschicht.Wave;Quit"
+```
+
+### Eingreifen · Schritt 1g
+
+Der [Pilot](Nachtschicht/Source/Nachtschicht/PilotCombat.cpp) kann während der Welle und im Einzeltest in der Pilotenansicht und im Überblick eingreifen. Die Verfolgerkamera sperrt die Waffensteuerung und den Sprung. **R** bricht auch einen laufenden Sprung ab, stellt die normale Schwerkraft wieder her und löscht Ladezeiten und Trefferzähler.
+
+**Maschinenkanone.** Ein Linksklick startet eine Salve mit bis zu drei Schüssen. Gedrückthalten wiederholt sie. Jeder Treffer verursacht 15 Schaden. Zwischen den Schüssen liegen 0,125 s, nach der Salve 0,65 s. Die Munition reicht im Prototyp unbegrenzt. Der Waffenarm erfasst den sichtbaren Läufer, dessen Körpermitte dem Mausstrahl am nächsten liegt, bis zu einem Abstand von 1,25 m zum Strahl. Die Reichweite von 22 m zählt ab dem Waffengelenk. Eine zweite Sichtprüfung vom Anzug über das Gelenk bis zum Ziel verhindert Schüsse durch die Mauer. Die [Anzeige](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) markiert erreichbare Läufer grün und zeigt Entfernung und Höhenunterschied.
+
+**Kraftsprung.** Rechts halten zeigt die Flugbahn, Loslassen startet einen gültigen Sprung. Die horizontale Distanz muss zwischen 2,6 und 27 m liegen, die Höhendifferenz darf höchstens 8,5 m betragen. Acht Bodenproben am Kapselrand prüfen den Halt. Die Vorschau bewegt die Kollisionskapsel in 24 Abschnitten entlang der berechneten Flugbahn. Der Scheitel liegt 4,75 m über dem höheren Endpunkt. Die Bewegung läuft mit 2,8-facher Schwerkraft ohne Luftsteuerung. Die fünf Sekunden Ladezeit beginnen beim Absprung.
+
+**Rettungsversuch A+C.** Ohne Eingreifen fällt das Tor nach 42,79 s und der Kern nach 53,17 s. Im [Rettungstest](Nachtschicht/Source/Nachtschicht/Tests/InterventionTest.cpp) läuft der Pilot über den Steg, sichert die Probe und springt über die Ostkante zurück zur Station. Er wartet, bis der letzte Läufer den Kern angreift. Zwei Treffer aus einer Salve beenden den Angriff bei 51,13 s mit 40 von 100 Kernpunkten im Vulkan-Lauf. Wer früher eingreift, hat mehr Spielraum.
+
+**Prüfung.** Bei 30, 60 und 120 simulierten Bildern pro Sekunde blieben jeweils 40 Kernpunkte. Der Test prüft auch einen zu weiten Sprung, fehlenden Halt an der Kante, die Ladezeit, Deckung am Tor und den Neustart im Flug. Ohne Grafik gibt der Test den Zielpunkt für den Kamerastrahl vor. Mit `-RenderOffScreen` nutzt er die Mausposition im gerenderten Spielfeld. Der folgende Aufruf legt fünf Aufnahmen unter `Nachtschicht/Saved/Screenshots/LinuxEditor` ab. Der Ton blieb im Test ausgeschaltet.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics -NoLiveCoding \
+  -UseFixedTimeStep -fps=60 -RescueScreenshots -ExecCmds="Automation RunTests Nachtschicht.Intervention.Rescue;Quit"
 ```
 
 ### Speicheraufteilung
