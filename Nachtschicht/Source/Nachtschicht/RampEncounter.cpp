@@ -1,6 +1,7 @@
 #include "RampEncounter.h"
 
 #include "AlienRunner.h"
+#include "Autocannon.h"
 #include "NachtschichtPilot.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
@@ -81,6 +82,8 @@ void ARampEncounter::BeginPlay()
     // The final two spline points mark the striking positions at the gate and core.
     GateStop = Route->GetDistanceAlongSplineAtSplinePoint(Count - 2);
     Runner = GetWorld()->SpawnActor<AAlienRunner>();
+    Runner->Restore();
+    if (Turret) Turret->ResetWeapon();
     Gate.Restore();
     Core.Restore();
     Runner->Pose(*Route, 0, 0, 0, 0, 0);
@@ -91,7 +94,14 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ARampEncounter::StartAttack);
         InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ARampEncounter::ResetAttack);
         InputComponent->BindKey(EKeys::F, IE_Pressed, this, &ARampEncounter::ToggleFocus);
+        InputComponent->BindKey(EKeys::B, IE_Pressed, this, &ARampEncounter::ToggleOverview);
+        InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurret);
     }
+}
+
+void ARampEncounter::ToggleTurret()
+{
+    if (Turret && Phase == ERampPhase::Ready) Turret->SetEnabled(!Turret->IsEnabled());
 }
 
 void ARampEncounter::StartAttack()
@@ -107,6 +117,15 @@ void ARampEncounter::ToggleFocus()
     }
 }
 
+void ARampEncounter::ToggleOverview()
+{
+    if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
+    {
+        if (Pilot->IsOverview()) Pilot->FocusOn(nullptr);
+        else Pilot->ShowOverview(Route->Bounds.Origin);
+    }
+}
+
 void ARampEncounter::ResetAttack()
 {
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -115,6 +134,8 @@ void ARampEncounter::ResetAttack()
     }
     Gate.Restore();
     Core.Restore();
+    Runner->Restore();
+    if (Turret) Turret->ResetWeapon();
     Distance = BiteClock = Elapsed = WalkBlend = 0.f;
     Phase = ERampPhase::Ready;
     ImpactAge = 1.f;
@@ -165,7 +186,7 @@ void ARampEncounter::Tick(float DeltaSeconds)
 
     // Carry spare frame time into the next phase. A hit can only happen at a stop.
     float Remaining = DeltaSeconds;
-    while (Remaining > 0.f && Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat)
+    while (Remaining > 0.f && Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat && Phase != ERampPhase::Victory)
     {
         const bool bGateIntact = Gate.Health > 0;
         if (Phase == ERampPhase::Approach || Phase == ERampPhase::Breach)
@@ -199,4 +220,14 @@ void ARampEncounter::Tick(float DeltaSeconds)
     const bool bMoving = Phase == ERampPhase::Approach || Phase == ERampPhase::Breach;
     WalkBlend = FMath::FInterpConstantTo(WalkBlend, bMoving ? 1.f : 0.f, DeltaSeconds, 7.f);
     Runner->Pose(*Route, Distance, Elapsed, BiteClock / BiteInterval, FMath::Max(0.f, 1.f - 2.f * ImpactAge), WalkBlend);
+    if (Turret)
+    {
+        const bool bActive = Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat && Runner->IsAlive();
+        Turret->UpdateWeapon(DeltaSeconds, bActive ? Runner.Get() : nullptr);
+        if (bActive && !Runner->IsAlive())
+        {
+            Phase = ERampPhase::Victory;
+            BiteClock = 0.f;
+        }
+    }
 }

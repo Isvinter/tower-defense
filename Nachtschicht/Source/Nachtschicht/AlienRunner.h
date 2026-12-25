@@ -17,8 +17,19 @@ public:
     AAlienRunner();
     void Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend);
     FVector GetAimPoint() const;
+    void ApplyHit(int32 Damage);
+    void Restore();
+    int32 GetHealth() const { return Health; }
+    int32 GetMaxHealth() const { return MaxHealth; }
+    bool IsAlive() const { return Health > 0; }
 
 private:
+    UPROPERTY(EditDefaultsOnly, Category="Runner", meta=(ClampMin="1"))
+    int32 MaxHealth = 100;
+
+    int32 Health = 0;
+    float HitTime = -1.f;
+
     UPROPERTY()
     TObjectPtr<USceneComponent> Thorax;
 

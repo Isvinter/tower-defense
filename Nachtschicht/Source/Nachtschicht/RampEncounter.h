@@ -5,6 +5,7 @@
 #include "RampEncounter.generated.h"
 
 class AAlienRunner;
+class AAutocannon;
 class UPointLightComponent;
 class USplineComponent;
 class UStaticMeshComponent;
@@ -31,7 +32,7 @@ private:
 
 enum class ERampPhase : uint8
 {
-    Ready, Approach, BiteGate, Breach, BiteCore, Defeat
+    Ready, Approach, BiteGate, Breach, BiteCore, Defeat, Victory
 };
 
 UCLASS()
@@ -46,6 +47,7 @@ public:
     const FRampTarget& GetGate() const { return Gate; }
     const FRampTarget& GetCore() const { return Core; }
     const AAlienRunner* GetRunner() const { return Runner; }
+    const AAutocannon* GetTurret() const { return Turret; }
     float GetDistance() const { return Distance; }
 
 protected:
@@ -55,6 +57,8 @@ private:
     void StartAttack();
     void ResetAttack();
     void ToggleFocus();
+    void ToggleOverview();
+    void ToggleTurret();
     void Strike(FRampTarget& Target);
     void UpdateImpact(float DeltaSeconds);
 
@@ -78,6 +82,9 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<AAlienRunner> Runner;
+
+    UPROPERTY(EditInstanceOnly, Category="Encounter")
+    TObjectPtr<AAutocannon> Turret;
 
     UPROPERTY()
     TObjectPtr<UPointLightComponent> Flash;

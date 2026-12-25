@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.5 · 25. Dezember 2026**
+**Arbeitsstand 0.6 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -134,12 +134,39 @@ Die [Angriffssteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) füh
 
 Die [Anzeige](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) zeigt Angriffsphase und Trefferpunkte an. Die Leertaste startet einen bereitstehenden Läufer. **F** wechselt die Kamera, **R** stellt Pilot, Läufer, Tor und Kern ohne Kartenwechsel an ihre Ausgangspositionen zurück. Der Mausradzoom bleibt erhalten.
 
-Der [automatisierte Angriffstest](Nachtschicht/Source/Nachtschicht/Tests/RunnerTest.cpp) prüft unter anderem einen Abbruch nach dem ersten Biss, die Kollision vor und nach dem Durchbruch sowie einen Neustart nach der Niederlage. Bei 30, 60 und 120 Simulationsschritten pro Sekunde fiel das Tor jeweils nach 16,87 Sekunden. Der Kern fiel nach 24,55 bis 24,57 Sekunden. Die Tests liefen ohne Grafikausgabe. Darstellung und Lesbarkeit im Spiel sind noch zu prüfen.
+Der [automatisierte Angriffstest](Nachtschicht/Source/Nachtschicht/Tests/RunnerTest.cpp) schaltet seit Schritt 1d den Turm vor dem Start ab. Er prüft unter anderem einen Abbruch nach dem ersten Biss, die Kollision vor und nach dem Durchbruch sowie einen Neustart nach der Niederlage. Bei 30, 60 und 120 Simulationsschritten pro Sekunde fiel das Tor jeweils nach 16,87 Sekunden. Der Kern fiel nach 24,55 bis 24,57 Sekunden.
 
 ```bash
 ~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
   -game -nullrhi -unattended -nosound -UseFixedTimeStep -fps=60 -stdout \
   -ExecCmds="Automation RunTests Nachtschicht.Runner.Breach;Quit"
+```
+
+### Erster Maschinenkanonenturm · Schritt 1d
+
+Auf Platz B steht der [Turm](Nachtschicht/Source/Nachtschicht/Autocannon.cpp) `NS_Turm_B`. Die Felsrippe wurde um 1,15 m in negativer X-Richtung versetzt und von −22° auf 15° gedreht. Zuvor ließ sie von allen vier Bauplätzen die Sicht auf den Läufer frei.
+
+Der Turm dreht sich mit bis zu 135° pro Sekunde. Die Reichweite beträgt 45 m ab der ausgerichteten Mündung. Eine Salve besteht aus drei Schüssen im Abstand von 0,14 Sekunden. Nach dem dritten Schuss folgen 1,45 Sekunden Ladepause. Jeder Treffer zieht sofort 5 der 100 Trefferpunkte ab. Die Werte lassen sich am Turm unter `Weapon` ändern.
+
+`CheckShot` prüft die Strecke vom Drehpunkt bis zur ausgerichteten Mündung und von dort zur Körpermitte des Läufers über `Visibility`. Der Zielpunkt liegt fest 96 cm über der Route, gemessen entlang der Hochachse des Läufers. So kann die Laufanimation an einer Felskante keine kurzen Schussfenster erzeugen. Der Pilot blockiert die Schusslinie in diesem Versuch nicht.
+
+**B** zeigt die Route, **F** folgt dem Läufer. WASD kehrt zum Piloten zurück. **T** schaltet den Turm nur vor dem Start um. **R** stellt die Trefferpunkte wieder her, setzt das Geschütz zurück und behält die Wahl für den nächsten Versuch bei.
+
+Der [automatisierte Turmtest](Nachtschicht/Source/Nachtschicht/Tests/TurretTest.cpp) prüft die Sicht von der Mündung bei jedem Schuss, den blockierenden Felsen, die Trefferpunkte während der Deckung, den Sieg und den Neustart. Alle Zeiten sind Sekunden ab Angriffsbeginn.
+
+| Simulationsschritte/s | Erster Treffer | Deckung | Vierter Treffer | Sieg mit 20 Treffern |
+|---|---|---|---|---|
+| 30 | 0,27 | 1,23–3,13 | 3,17 | 11,93 |
+| 60 | 0,27 | 1,22–3,13 | 3,17 | 11,95 |
+| 120 | 0,26 | 1,21–3,12 | 3,16 | 11,94 |
+
+Der Läufer behielt in Deckung 85 Trefferpunkte. Tor und Kern blieben unbeschädigt. Ohne Turm fiel der Kern im Kontrolllauf bei 60 Schritten/s nach 24,55 Sekunden. Der Grafiktest mit Vulkan auf der RTX 5090 bei 1440 × 810 ergab dieselben Kampfzeiten wie der Durchlauf bei 60 Schritten/s ohne Grafik. Die feste Schrittweite erlaubt keine Aussage zur Bildrate. Der Schusston ist noch im Spiel zu beurteilen.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -NoLiveCoding -UseFixedTimeStep -fps=60 -RampScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Turret.Cover;Quit"
 ```
 
 ### Speicheraufteilung

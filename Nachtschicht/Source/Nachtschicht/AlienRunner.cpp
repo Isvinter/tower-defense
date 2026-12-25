@@ -3,11 +3,14 @@
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
+    constexpr float ThoraxHeight = 96.f;
+
     // Both meshes are 100 cm long on their local Z axis.
     void FitLink(UStaticMeshComponent* Link, const FVector& Start, const FVector& End, float Thickness)
     {
@@ -79,7 +82,21 @@ AAlienRunner::AAlienRunner()
 
 FVector AAlienRunner::GetAimPoint() const
 {
-    return Thorax->GetComponentLocation();
+    // Breathing, footsteps and flinching must not toggle cover at a ridge.
+    return GetActorLocation() + GetActorUpVector() * ThoraxHeight;
+}
+
+void AAlienRunner::Restore()
+{
+    Health = MaxHealth;
+    HitTime = -1.f;
+}
+
+void AAlienRunner::ApplyHit(int32 Damage)
+{
+    if (!IsAlive() || Damage <= 0) return;
+    Health = FMath::Max(0, Health - Damage);
+    HitTime = GetWorld()->GetTimeSeconds();
 }
 
 void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend)
@@ -91,11 +108,15 @@ void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Tim
                           - Route.GetLocationAtDistanceAlongSpline(Distance - 100, World);
     SetActorLocationAndRotation(Position, Heading.Rotation());
 
+    const float SinceHit = GetWorld()->GetTimeSeconds() - HitTime;
+    const float Collapse = IsAlive() ? 0.f : FMath::SmoothStep(0.f, .42f, SinceHit);
+    const float Flinch = FMath::Max(0.f, 1.f - SinceHit * 8.f);
     const float Stride = Distance / 215.f;
     const float Windup = FMath::Sin(UE_PI * BitePhase);
     const float Heave = 4.f * FMath::Sin(Time * 5.f) + WalkBlend * 5.f * FMath::Sin(4.f * UE_PI * Stride);
-    const FVector Center(34.f * Recoil - 27.f * Windup, 0, 96.f + Heave + 18.f * Windup);
-    Thorax->SetRelativeLocationAndRotation(Center, FRotator(10.f * Windup - 5.f * Recoil, 0, 0));
+    const FVector Center(34.f * Recoil - 27.f * Windup - 12.f * Flinch, 0,
+                         ThoraxHeight + (Heave + 18.f * Windup) * (1.f - Collapse) - 48.f * Collapse);
+    Thorax->SetRelativeLocationAndRotation(Center, FRotator(10.f * Windup - 5.f * Recoil, 0, 12.f * Flinch + 68.f * Collapse));
     const float Opening = 2.f + 29.f * Windup;
     Jaws[0]->SetRelativeRotation(FRotator(0, -Opening, 0));
     Jaws[1]->SetRelativeRotation(FRotator(0, Opening, 0));
@@ -110,8 +131,9 @@ void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Tim
         const float Sweep = WalkBlend * (Phase < .5f ? 1.f - 4.f * Phase : -FMath::Cos(UE_PI * Swing));
         const float Lift = WalkBlend * 42.f * FMath::Square(FMath::Sin(UE_PI * Swing));
         const FVector Base = Center + FVector(67 * Row, 38 * Side, -9);
-        const FVector Knee(112 * Row + 26 * Sweep, 109 * Side, 142 + Lift * .42f + Heave);
-        const FVector Foot(149 * Row + 54 * Sweep, (188 - 38 * FMath::Abs(Row)) * Side, Lift);
+        const FVector Knee(112 * Row + 26 * Sweep, (109 + 35 * Collapse) * Side,
+                           142 - 122 * Collapse + Lift * .42f + Heave * (1.f - Collapse));
+        const FVector Foot(149 * Row + 54 * Sweep, (188 - 38 * FMath::Abs(Row) - 84 * Collapse) * Side, Lift + 46 * Collapse);
         FitLink(Femurs[I], Base, Knee, 33);
         FitLink(Talons[I], Knee, Foot, 31);
     }

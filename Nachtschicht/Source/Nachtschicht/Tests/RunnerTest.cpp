@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "../AlienRunner.h"
+#include "../Autocannon.h"
 #include "../NachtschichtPilot.h"
 #include "../RampHUD.h"
 #include "Engine/Engine.h"
@@ -66,6 +67,7 @@ namespace
                 Test.TestNotNull(TEXT("Encounter HUD"), Cast<ARampHUD>(PC->GetHUD()));
                 Test.TestTrue(TEXT("Ready at valley entrance"), Phase == ERampPhase::Ready && P.Y < -4000);
                 Test.TestTrue(TEXT("Wall and core block shots"), Blocked(1510) && Blocked(2470));
+                if (Trial->GetTurret() && Trial->GetTurret()->IsEnabled()) Press(EKeys::T);
                 Press(EKeys::F);
                 Press(EKeys::SpaceBar);
                 break;
@@ -108,6 +110,12 @@ namespace
                 if (Phase != ERampPhase::Ready) return false;
                 Test.TestTrue(TEXT("Second reset restores both structures"), Blocked(1510) && Blocked(2470)
                     && Gate.Health == Gate.MaxHealth && Core.Health == Core.MaxHealth && P.Y < -4000);
+                if (Trial->GetTurret())
+                {
+                    Test.TestFalse(TEXT("Offline setting survives reset"), Trial->GetTurret()->IsEnabled());
+                    Test.TestEqual(TEXT("No shots in control run"), Trial->GetTurret()->GetShotsFired(), 0);
+                    Press(EKeys::T);
+                }
                 return true;
             }
             Test.AddInfo(FString::Printf(TEXT("Ramp test %d: %.2fs %s, gate %d, core %d"),

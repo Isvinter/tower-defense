@@ -91,7 +91,7 @@ void ANachtschichtPilot::UnPossessed()
 
 void ANachtschichtPilot::Move(const FInputActionValue& Value)
 {
-    if (IsTracking()) FocusOn(nullptr);
+    if (IsTracking() || IsOverview()) FocusOn(nullptr);
     const FVector2D Axis = Value.Get<FVector2D>();
     const FRotator Heading(0.f, CameraArm->GetComponentRotation().Yaw, 0.f);
     const FVector Direction = Heading.RotateVector(FVector(Axis.Y, Axis.X, 0.0));
@@ -107,7 +107,11 @@ void ANachtschichtPilot::Zoom(const FInputActionValue& Value)
 void ANachtschichtPilot::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (AActor* Target = CameraTarget.Get())
+    if (OverviewCenter.IsSet())
+    {
+        CameraArm->TargetOffset = OverviewCenter.GetValue() - GetActorLocation();
+    }
+    else if (AActor* Target = CameraTarget.Get())
     {
         CameraArm->TargetOffset = Target->GetActorLocation() + FVector(0, 0, 105) - GetActorLocation();
     }
@@ -121,9 +125,24 @@ void ANachtschichtPilot::Tick(float DeltaSeconds)
 
 void ANachtschichtPilot::FocusOn(AActor* Target)
 {
+    if (OverviewCenter.IsSet())
+    {
+        DesiredDistance = PreviousDistance;
+        OverviewCenter.Reset();
+    }
     CameraTarget = Target;
     CameraArm->bDoCollisionTest = !Target;
     CameraArm->TargetOffset = FVector::ZeroVector;
+}
+
+void ANachtschichtPilot::ShowOverview(const FVector& Center)
+{
+    FocusOn(nullptr);
+    // Leave room on the near side for the station beyond the end of the route.
+    OverviewCenter = Center - CameraArm->GetForwardVector().GetSafeNormal2D() * 480.f;
+    CameraArm->bDoCollisionTest = false;
+    PreviousDistance = DesiredDistance;
+    DesiredDistance = 14600.f;
 }
 
 bool ANachtschichtPilot::ReturnToStart()
