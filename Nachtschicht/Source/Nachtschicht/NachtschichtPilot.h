@@ -20,6 +20,9 @@ public:
 
     virtual void Tick(float DeltaSeconds) override;
     virtual void FellOutOfWorld(const UDamageType& DamageType) override;
+    bool ReturnToStart();
+    void FocusOn(AActor* Target);
+    bool IsTracking() const { return CameraTarget.IsValid(); }
 
 protected:
     virtual void BeginPlay() override;
@@ -46,6 +49,7 @@ private:
     TObjectPtr<UInputAction> ZoomAction;
 
     float DesiredDistance = 0.f;
+    TWeakObjectPtr<AActor> CameraTarget;
     FTransform SpawnTransform;
 
     void BuildExosuit();

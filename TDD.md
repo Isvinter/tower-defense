@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.4 · 25. Dezember 2026**
+**Arbeitsstand 0.5 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -110,7 +110,7 @@ In der Prüfumgebung liefen die Builds mit `-NoUBA` und der Editor mit einem tem
 
 Das [Exoskelett](Nachtschicht/Source/Nachtschicht/Exosuit.cpp) besteht aus beweglichen Grundkörpern. Der Schritt folgt der Laufgeschwindigkeit. Greifer und Kanone zeigen die Ausrichtung an. Die Kollision übernimmt eine 3,50 m hohe Kapsel mit 92 cm Radius. Der Pilot läuft bis zu 5,6 m/s und kann 65 cm hohe Stufen überwinden. Die Karte setzt `Kill Z` auf −600 cm. Darunter kehrt der Pilot zum Startpunkt zurück.
 
-**Automatischer Laufversuch.** [Nachtschicht.Pilot.Route](Nachtschicht/Source/Nachtschicht/Tests/PilotTest.cpp) simuliert WASD und Mausrad in einer eigenen Spielsitzung. Der Test prüft den Weg über beide Stegabschnitte und zurück, Kameradämpfung, Zoom, Sturz, Rampenaufstieg und die Kollision am Kern. Beim maximalen Herauszoomen liegen Kern und Rampenkuppe vom Messpunkt aus im berechneten 16:9-Bildausschnitt. Beide Sichtstrahlen sind frei.
+**Automatischer Laufversuch.** [Nachtschicht.Pilot.Route](Nachtschicht/Source/Nachtschicht/Tests/PilotTest.cpp) simuliert WASD und Mausrad in einer eigenen Spielsitzung. Der Test prüft den Weg über beide Stegabschnitte und zurück, Kameradämpfung, Zoom, Sturz, Rampenaufstieg und seit Schritt 1c die Kollision am geschlossenen Tor. Beim maximalen Herauszoomen liegen Kern und Rampenkuppe vom Messpunkt aus im berechneten 16:9-Bildausschnitt. Beide Sichtstrahlen sind frei.
 
 | Simulationsschritte pro Sekunde | Hinweg | Hin- und Rückweg |
 |---|---|---|
@@ -124,6 +124,22 @@ Alle drei Durchläufe bestanden ohne Grafikausgabe. Die Zeiten beziehen sich auf
 ~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
   -game -nullrhi -unattended -nosound -UseFixedTimeStep -fps=60 -stdout \
   -ExecCmds="Automation RunTests Nachtschicht.Pilot.Route;Quit"
+```
+
+### Erster Läufer · Schritt 1c
+
+Auf `L_Rampe` enthält der Actor `NS_Ansturm` die Route und die beiden Angriffsziele. Die acht Punkte des Splines beschreiben einen 64,43 m langen Weg. Die letzten beiden Punkte sind die Bisspositionen am Tor und am Kern. Nach einem Umbau der Karte diese Punkte an die neuen Bauwerke anpassen.
+
+Die [Angriffssteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) führt den [Läufer](Nachtschicht/Source/Nachtschicht/AlienRunner.cpp) mit 4,4 m/s über den vorgegebenen Weg. Jeder Biss kostet 1,1 Sekunden und verursacht 20 Schaden. Das Tor hält vier Treffer aus, der Kern fünf. Beim Durchbruch verschwinden die mittleren Mauersegmente samt Kollision. Die beiden Pfosten bleiben stehen. Der Pilot kann den Läufer in dieser Runde weder aufhalten noch verletzen.
+
+Die [Anzeige](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) zeigt Angriffsphase und Trefferpunkte an. Die Leertaste startet einen bereitstehenden Läufer. **F** wechselt die Kamera, **R** stellt Pilot, Läufer, Tor und Kern ohne Kartenwechsel an ihre Ausgangspositionen zurück. Der Mausradzoom bleibt erhalten.
+
+Der [automatisierte Angriffstest](Nachtschicht/Source/Nachtschicht/Tests/RunnerTest.cpp) prüft unter anderem einen Abbruch nach dem ersten Biss, die Kollision vor und nach dem Durchbruch sowie einen Neustart nach der Niederlage. Bei 30, 60 und 120 Simulationsschritten pro Sekunde fiel das Tor jeweils nach 16,87 Sekunden. Der Kern fiel nach 24,55 bis 24,57 Sekunden. Die Tests liefen ohne Grafikausgabe. Darstellung und Lesbarkeit im Spiel sind noch zu prüfen.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -nullrhi -unattended -nosound -UseFixedTimeStep -fps=60 -stdout \
+  -ExecCmds="Automation RunTests Nachtschicht.Runner.Breach;Quit"
 ```
 
 ### Speicheraufteilung

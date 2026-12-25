@@ -2,7 +2,13 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 25. Dezember 2026** · In [Nachtschicht](Nachtschicht/Nachtschicht.uproject) startet der Pilot auf `L_Rampe` neben dem Kern. Der grafische Spieltest mit Exoskelett lief sehr flüssig. Steuerung und Figur passen zum angestrebten Spielgefühl. Im automatisierten Test dauert der Weg zum Messpunkt rund zwölf Sekunden. [Build, Tests und Speicherplanung](TDD.md#linux-check)
+**Stand vom 25. Dezember 2026** · In [Nachtschicht](Nachtschicht/Nachtschicht.uproject) greift auf `L_Rampe` ein einzelner Läufer an. Ohne Verteidigung fällt das Tor nach rund 17 Sekunden und der Kern nach rund 25 Sekunden. [Build, Tests und Speicherplanung](TDD.md#linux-check)
+
+**Spieltest · 1c Ein Läufer**
+
+Auf **Play** klicken und die Spielfläche fokussieren. **F** legt die Kamera auf den Läufer. Mit dem Mausrad heranzoomen, dann mit der **Leertaste** den Angriff starten. Beim zweiten Durchgang vom Kern aus beobachten. **F** oder WASD bringt die Kamera zum Piloten zurück. **R** setzt den Versuch jederzeit zurück. Zum erneuten Starten die Leertaste drücken.
+
+Der Pilot kann noch nicht schießen. Der erste Versuch zeigt, wie viel Zeit ein einzelner Läufer ohne Gegenwehr braucht. Im Grafiktest darauf achten, ob jeder Biss erkennbar ist und der Durchbruch auch aus der Entfernung auffällt.
 
 **Spieltest · 1b Pilot und Kamera**
 
@@ -14,9 +20,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 1c Ein Läufer**
+**Nächster Schritt · 1d Ein Turm**
 
-Einen einzelnen Läufer aus dem Tal die Rampe hinaufschicken. Am Tor soll er eine Mauer angreifen und nach dem Durchbruch den Kern erreichen.
+Einen Maschinenkanonenturm an einem festen Platz testen. Prüfen, wann er den Läufer zum ersten Mal sieht und wie lange die Felsrippe das Ziel verdeckt.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -31,7 +37,7 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 0b · Lokale Wiederherstellung | Die erste Karte lässt sich aus einer zweiten lokalen Projektkopie öffnen. |
 | ☑ | 1a · Gelände | Rampe, Felsrippe und zwei Höhen sind angelegt. Der Sichtstrahl vom Messpunkt erreicht den Kern. |
 | ☑ | 1b · Pilot | Mit WASD und einer schrägen Kamera kommt der Pilot vom Kern zum Messpunkt und wieder zurück. |
-| ☐ | 1c · Ein Läufer | Ein Gegner folgt der Route, durchbricht die feste Mauer und zerstört den ungeschützten Kern. Ein Neustart setzt alles zurück. |
+| ☑ | 1c · Ein Läufer | Ein Gegner folgt der Route, durchbricht die feste Mauer und zerstört den ungeschützten Kern. Ein Neustart setzt alles zurück. |
 | ☐ | 1d · Ein Turm | Der Turm trifft einen sichtbaren Läufer. Hinter der Felsrippe schweigt er. |
 | ☐ | 1e · Platzwahl | Zwei Türme lassen sich auf vier Plätze verteilen. Vorschau und tatsächlicher Beschuss stimmen an den drei Prüfpunkten überein. |
 | ☐ | 1f · Welle und Probe | Angriff und Scanfenster beginnen gemeinsam. Eine früh gewonnene Welle lässt dem Piloten die restliche Zeit für die Probe. |
