@@ -80,6 +80,21 @@ AAlienRunner::AAlienRunner()
     }
 }
 
+static FTransform RunnerContact(const USplineComponent& Route, float Distance)
+{
+    const auto World = ESplineCoordinateSpace::World;
+    const FVector Position = Route.GetLocationAtDistanceAlongSpline(Distance, World);
+    // Look across corners to ease onto the incline without snapping the body.
+    const FVector Heading = Route.GetLocationAtDistanceAlongSpline(Distance + 100, World)
+                          - Route.GetLocationAtDistanceAlongSpline(Distance - 100, World);
+    return FTransform(Heading.Rotation(), Position);
+}
+
+FVector AAlienRunner::AimAlongRoute(const USplineComponent& Route, float Distance)
+{
+    return RunnerContact(Route, Distance).TransformPosition(FVector(0, 0, ThoraxHeight));
+}
+
 FVector AAlienRunner::GetAimPoint() const
 {
     // Breathing, footsteps and flinching must not toggle cover at a ridge.
@@ -101,12 +116,8 @@ void AAlienRunner::ApplyHit(int32 Damage)
 
 void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend)
 {
-    const auto World = ESplineCoordinateSpace::World;
-    const FVector Position = Route.GetLocationAtDistanceAlongSpline(Distance, World);
-    // Look across corners to ease onto the incline without snapping the body.
-    const FVector Heading = Route.GetLocationAtDistanceAlongSpline(Distance + 100, World)
-                          - Route.GetLocationAtDistanceAlongSpline(Distance - 100, World);
-    SetActorLocationAndRotation(Position, Heading.Rotation());
+    const FTransform Contact = RunnerContact(Route, Distance);
+    SetActorLocationAndRotation(Contact.GetLocation(), Contact.GetRotation());
 
     const float SinceHit = GetWorld()->GetTimeSeconds() - HitTime;
     const float Collapse = IsAlive() ? 0.f : FMath::SmoothStep(0.f, .42f, SinceHit);

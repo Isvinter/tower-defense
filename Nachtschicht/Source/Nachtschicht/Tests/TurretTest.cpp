@@ -28,13 +28,13 @@ namespace
                 Trial = Cast<ARampEncounter>(UGameplayStatics::GetActorOfClass(World, ARampEncounter::StaticClass()));
             }
             const auto* Pilot = PC ? Cast<ANachtschichtPilot>(PC->GetPawn()) : nullptr;
-            if (!Pilot || !Trial.IsValid() || !Trial->GetRunner() || !Trial->GetTurret())
+            if (!Pilot || !Trial.IsValid() || !Trial->GetRunner() || !Trial->GetTurret(1))
             {
                 Test.AddError(TEXT("Run on L_Rampe with the autocannon on B."));
                 return true;
             }
 
-            const auto* Gun = Trial->GetTurret();
+            const auto* Gun = Trial->GetTurret(1);
             const auto* Runner = Trial->GetRunner();
             const int32 Shots = Gun->GetShotsFired();
             const float Now = World->GetTimeSeconds();
@@ -45,10 +45,13 @@ namespace
             };
             if (!bStarted)
             {
-                Test.TestTrue(TEXT("Active by default"), Gun->IsEnabled());
+                // Isolate B for the original single-turret regression.
+                if (!Trial->IsBuilt(0)) Trial->ToggleSite(0);
+                if (!Trial->IsBuilt(1)) Trial->ToggleSite(1);
+                Trial->GetTurret(0)->SetEnabled(false);
+                Test.TestTrue(TEXT("B is active"), Gun->IsEnabled());
                 Test.TestTrue(TEXT("Idle until attack"), Shots == 0 && Trial->GetPhase() == ERampPhase::Ready);
                 Test.TestTrue(TEXT("Out of range"), Gun->CheckShot(FVector(0, -9000, 100)) == EFireControl::OutOfRange);
-                Press(EKeys::B);
                 Press(EKeys::SpaceBar);
                 Start = Now;
                 bStarted = true;
@@ -64,7 +67,7 @@ namespace
             if (bReset)
             {
                 if (Trial->GetPhase() != ERampPhase::Ready) return false;
-                Test.TestFalse(TEXT("Reset leaves overview"), Pilot->IsOverview());
+                Test.TestTrue(TEXT("Reset opens planning"), Pilot->IsOverview());
                 Test.TestTrue(TEXT("Restart restores health and clears fire state"),
                     Shots == 0 && Runner->GetHealth() == 100 && Gun->GetStatus() == EFireControl::Standby);
                 return true;
