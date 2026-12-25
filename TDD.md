@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.6 · 25. Dezember 2026**
+**Arbeitsstand 0.7 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -167,6 +167,45 @@ Der Läufer behielt in Deckung 85 Trefferpunkte. Tor und Kern blieben unbeschäd
   -game -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
   -NoLiveCoding -UseFixedTimeStep -fps=60 -RampScreenshots \
   -ExecCmds="Automation RunTests Nachtschicht.Turret.Cover;Quit"
+```
+
+### Platzwahl und Schussfelder · Schritt 1e
+
+Die [Bauplanung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) startet mit vier leeren Bauplätzen. Auf `NS_Ansturm` verweist `Turrets` in der Reihenfolge A bis D auf vier vorbereitete Geschütze. Nur ausgewählte Türme sind sichtbar, haben Kollision und können feuern. Beim Verschieben eines Bauplatzes im Editor die Markierungen und das zugehörige Geschütz gemeinsam versetzen.
+
+Mit **1–4** oder einem Klick auf den Bauplatz oder die entsprechende Zeile einen Turm setzen oder entfernen. Die Leertaste startet erst bei genau zwei belegten Plätzen. Im Angriff ist die Aufstellung gesperrt. **R** öffnet die Planung mit derselben Auswahl und zurückgesetzten Geschützen. **T** schaltet vor dem Start beide Geschütze gemeinsam um. Der Einzeltest aus Schritt 1d deaktiviert gezielt A und lässt B allein feuern.
+
+Die [Vorschau](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) zeigt beim Überfahren einer Zeile die Sicht des einzelnen Turms. Außerhalb der Bedienelemente zeigt die Linie die gemeinsame Abdeckung. Türkis steht für ein Geschütz, Orange für zwei, Rot gestrichelt für eine Lücke. Die Balken unter den Plätzen zeigen die Reichweite entlang des Weges vom Zulauf bis zum Tor. Die Vorschau beschreibt die Schusslinie bei ausgerichtetem Rohr. Drehzeit und Ladepausen können einen Treffer verzögern.
+
+`RefreshPlan` ermittelt die Körpermitte entlang der Route alle 25 cm oder feiner mit derselben Ausrichtung wie beim laufenden Gegner. Für jeden Punkt fragt es `CheckShot` an allen vier Geschützen ab und speichert das Ergebnis. Die drei Prüfpunkte liegen exakt auf den Splinepunkten 0, 3 und 6. Die Anzeige liest nur die gespeicherten Werte. Nach einem Umbau oder Neustart berechnet die Rundensteuerung sie neu.
+
+| Platz | Zulauf | Klippenfuß | Tor | Grund für die Position |
+|---|---|---|---|---|
+| A · Westkante | frei | verdeckt | frei | Weiter westlich vergrößert sich der tote Winkel unter der Kante. |
+| B · Ostkante | frei | frei | frei | Die Felsrippe verdeckt einen Abschnitt zwischen Zulauf und Klippenfuß. |
+| C · Tal | frei | frei | verdeckt | Näher an der Westkante verliert der Turm die Sicht auf die Kuppe. |
+| D · Tor | außer Reichweite | verdeckt | frei | Die vorgezogene Stellung lässt den Blick vom Messpunkt zum Kern und die Schusslinie am Torpfosten vorbei frei. |
+
+Der [Platzierungstest](Nachtschicht/Source/Nachtschicht/Tests/PlacementTest.cpp) überprüft pro Aufstellung beide Kanonen an allen drei Punkten mit einem separat platzierten Läufer. So lässt sich auch der Schuss am Tor testen, wenn der bewegliche Läufer schon vorher fällt. In allen 36 Fällen stimmten Vorschau und tatsächlicher Treffer oder ausbleibender Schuss überein. Der Test prüft außerdem das Platzlimit, einen vom Piloten besetzten Bauplatz, die Sperre während des Angriffs und den Neustart.
+
+| Plätze | Sieg bei 60 Schritten/s | Treffer je Turm in Platzreihenfolge |
+|---|---|---|
+| AB | 6,77 s | 9 + 11 |
+| AC | 5,47 s | 9 + 11 |
+| AD | 8,58 s | 11 + 9 |
+| BC | 5,47 s | 9 + 11 |
+| BD | 7,52 s | 12 + 8 |
+| CD | 7,20 s | 14 + 6 |
+
+Alle sechs Paare stoppten den einzelnen Läufer bei 30, 60 und 120 Simulationsschritten pro Sekunde. Bei AD verlieren beide Geschütze am Klippenfuß die Sicht. Ein Wechsel von D nach C schließt die Lücke und verkürzt den Kampf bei 60 Schritten/s um 3,11 Sekunden. Ob die frühere Abdeckung auch gegen eine ganze Welle hilft, bleibt offen.
+
+Der Grafiktest auf der RTX 5090 prüft zusätzlich simulierte Klicks in der Liste und auf der Karte. `-PlanScreenshots` legt die Spielbilder in `Nachtschicht/Saved/Screenshots/LinuxEditor` ab.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -NoLiveCoding -UseFixedTimeStep -fps=60 -PlanScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Placement.AllPairs;Quit"
 ```
 
 ### Speicheraufteilung

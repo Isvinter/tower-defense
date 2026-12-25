@@ -14,7 +14,10 @@ class NACHTSCHICHT_API ARampHUD : public AHUD
 public:
     virtual void BeginPlay() override;
     virtual void DrawHUD() override;
+    virtual void NotifyHitBoxClick(FName BoxName) override;
 
 private:
+    void DrawPlan(const ARampEncounter& Trial, float Scale, float FontScale);
+    bool bPlanning = false;
     TWeakObjectPtr<ARampEncounter> Encounter;
 };

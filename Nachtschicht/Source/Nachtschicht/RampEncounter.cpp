@@ -14,6 +14,11 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+    const FKey SiteKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+}
+
 void FRampTarget::SetIntact(bool bIntact)
 {
     for (AActor* Section : Sections)
@@ -73,7 +78,10 @@ void ARampEncounter::BeginPlay()
 {
     Super::BeginPlay();
     const int32 Count = Route->GetNumberOfSplinePoints();
-    if (!ensure(Count >= 3 && !Gate.Sections.IsEmpty() && !Core.Sections.IsEmpty()))
+    TSet<AAutocannon*> Unique;
+    for (AAutocannon* Gun : Turrets) if (IsValid(Gun)) Unique.Add(Gun);
+    if (!ensure(Count >= 6 && !Gate.Sections.IsEmpty() && !Core.Sections.IsEmpty()
+        && Turrets.Num() == SiteCount && Unique.Num() == SiteCount))
     {
         SetActorTickEnabled(false);
         return;
@@ -83,9 +91,9 @@ void ARampEncounter::BeginPlay()
     GateStop = Route->GetDistanceAlongSplineAtSplinePoint(Count - 2);
     Runner = GetWorld()->SpawnActor<AAlienRunner>();
     Runner->Restore();
-    if (Turret) Turret->ResetWeapon();
     Gate.Restore();
     Core.Restore();
+    RefreshPlan();
     Runner->Pose(*Route, 0, 0, 0, 0, 0);
 
     if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
@@ -95,18 +103,114 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ARampEncounter::ResetAttack);
         InputComponent->BindKey(EKeys::F, IE_Pressed, this, &ARampEncounter::ToggleFocus);
         InputComponent->BindKey(EKeys::B, IE_Pressed, this, &ARampEncounter::ToggleOverview);
-        InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurret);
+        InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurrets);
+        for (const FKey& Key : SiteKeys)
+        {
+            InputComponent->BindKey(Key, IE_Pressed, this, &ARampEncounter::ChooseSite);
+        }
     }
 }
 
-void ARampEncounter::ToggleTurret()
+void ARampEncounter::OpenPlan()
 {
-    if (Turret && Phase == ERampPhase::Ready) Turret->SetEnabled(!Turret->IsEnabled());
+    if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
+    {
+        if (!Pilot->IsOverview()) Pilot->ShowOverview(Route->Bounds.Origin);
+        bOpenPlan = false;
+    }
+}
+
+void ARampEncounter::ChooseSite(FKey Key)
+{
+    for (int32 I = 0; I < SiteCount; ++I)
+    {
+        if (SiteKeys[I] == Key) ToggleSite(I);
+    }
+}
+
+void ARampEncounter::ToggleSite(int32 Site)
+{
+    if (Phase != ERampPhase::Ready || !GetTurret(Site)) return;
+    OpenPlan();
+    if (!Built.RemoveSingle(Site))
+    {
+        if (Built.Num() >= Budget)
+        {
+            PlanHint = TEXT("Zuerst einen Turm entfernen");
+            return;
+        }
+        // A pilot can walk onto an empty pad before switching to the overview.
+        const APawn* Pilot = UGameplayStatics::GetPlayerPawn(this, 0);
+        const AAutocannon* Gun = GetTurret(Site);
+        float Radius, HalfHeight;
+        Gun->GetRootComponent()->CalcBoundingCylinder(Radius, HalfHeight);
+        if (Pilot && FMath::Abs(Pilot->GetActorLocation().Z - Gun->GetActorLocation().Z)
+            < HalfHeight + Pilot->GetSimpleCollisionHalfHeight()
+            && FVector::Dist2D(Pilot->GetActorLocation(), Gun->GetActorLocation())
+            < Pilot->GetSimpleCollisionRadius() + Radius)
+        {
+            PlanHint = TEXT("Pilot steht auf dem Bauplatz");
+            return;
+        }
+        Built.Add(Site);
+        Built.Sort();
+    }
+    RefreshPlan();
+}
+
+void ARampEncounter::RefreshPlan()
+{
+    PlanHint.Reset();
+    for (int32 I = 0; I < SiteCount; ++I)
+    {
+        Turrets[I]->SetActorHiddenInGame(!IsBuilt(I));
+        Turrets[I]->SetActorEnableCollision(IsBuilt(I));
+        Turrets[I]->SetEnabled(IsBuilt(I) && bDefenseEnabled);
+    }
+
+    // Sample both spans separately so the foot of the cliff is an exact sample.
+    // Rebuild only when the layout changes. No traces are performed by the HUD.
+    const float Foot = Route->GetDistanceAlongSplineAtSplinePoint(3);
+    const float Stops[] = { 0.f, Foot, GateStop };
+    Coverage.Reset();
+    for (int32 I = 0; I < 3; ++I)
+    {
+        const float From = I ? Stops[I-1] : 0.f;
+        const int32 Steps = FMath::Max(1, FMath::CeilToInt((Stops[I] - From) / 25.f));
+        for (int32 J = 1; J <= Steps; ++J)
+        {
+            const float DistanceAlong = FMath::Lerp(From, Stops[I], float(J) / Steps);
+            FRampSample& Sample = Coverage.AddDefaulted_GetRef();
+            Sample.Aim = AAlienRunner::AimAlongRoute(*Route, DistanceAlong);
+            for (int32 Site = 0; Site < SiteCount; ++Site)
+            {
+                if (Turrets[Site]->CheckShot(Sample.Aim) == EFireControl::Firing)
+                {
+                    Sample.VisibleFrom |= 1 << Site;
+                }
+            }
+        }
+        Checkpoints[I] = Coverage.Num() - 1;
+    }
+}
+
+void ARampEncounter::ToggleTurrets()
+{
+    if (Phase != ERampPhase::Ready) return;
+    bDefenseEnabled = !bDefenseEnabled;
+    for (int32 Site : Built) Turrets[Site]->SetEnabled(bDefenseEnabled);
 }
 
 void ARampEncounter::StartAttack()
 {
-    if (Phase == ERampPhase::Ready) Phase = ERampPhase::Approach;
+    if (Phase != ERampPhase::Ready) return;
+    if (Built.Num() != Budget)
+    {
+        OpenPlan();
+        PlanHint = TEXT("Zwei Plätze zum Starten wählen");
+        return;
+    }
+    Phase = ERampPhase::Approach;
 }
 
 void ARampEncounter::ToggleFocus()
@@ -134,10 +238,11 @@ void ARampEncounter::ResetAttack()
     }
     Gate.Restore();
     Core.Restore();
+    RefreshPlan();
     Runner->Restore();
-    if (Turret) Turret->ResetWeapon();
     Distance = BiteClock = Elapsed = WalkBlend = 0.f;
     Phase = ERampPhase::Ready;
+    OpenPlan();
     ImpactAge = 1.f;
     Flash->SetIntensity(0.f);
     for (UStaticMeshComponent* Piece : Fragments) Piece->SetVisibility(false);
@@ -181,6 +286,7 @@ void ARampEncounter::UpdateImpact(float DeltaSeconds)
 void ARampEncounter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bOpenPlan && Phase == ERampPhase::Ready) OpenPlan();
     Elapsed += DeltaSeconds;
     UpdateImpact(DeltaSeconds);
 
@@ -220,10 +326,10 @@ void ARampEncounter::Tick(float DeltaSeconds)
     const bool bMoving = Phase == ERampPhase::Approach || Phase == ERampPhase::Breach;
     WalkBlend = FMath::FInterpConstantTo(WalkBlend, bMoving ? 1.f : 0.f, DeltaSeconds, 7.f);
     Runner->Pose(*Route, Distance, Elapsed, BiteClock / BiteInterval, FMath::Max(0.f, 1.f - 2.f * ImpactAge), WalkBlend);
-    if (Turret)
+    for (int32 Site : Built)
     {
         const bool bActive = Phase != ERampPhase::Ready && Phase != ERampPhase::Defeat && Runner->IsAlive();
-        Turret->UpdateWeapon(DeltaSeconds, bActive ? Runner.Get() : nullptr);
+        Turrets[Site]->UpdateWeapon(DeltaSeconds, bActive ? Runner.Get() : nullptr);
         if (bActive && !Runner->IsAlive())
         {
             Phase = ERampPhase::Victory;

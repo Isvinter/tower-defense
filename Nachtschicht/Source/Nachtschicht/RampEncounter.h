@@ -30,6 +30,13 @@ private:
     void SetIntact(bool bIntact);
 };
 
+struct FRampSample
+{
+    FVector Aim;
+    uint8 VisibleFrom = 0;
+    bool InSight(int32 Site) const { return (VisibleFrom & (1 << Site)) != 0; }
+};
+
 enum class ERampPhase : uint8
 {
     Ready, Approach, BiteGate, Breach, BiteCore, Defeat, Victory
@@ -47,7 +54,16 @@ public:
     const FRampTarget& GetGate() const { return Gate; }
     const FRampTarget& GetCore() const { return Core; }
     const AAlienRunner* GetRunner() const { return Runner; }
-    const AAutocannon* GetTurret() const { return Turret; }
+    static constexpr int32 SiteCount = 4;
+    static constexpr int32 Budget = 2;
+    AAutocannon* GetTurret(int32 Site) const { return Turrets.IsValidIndex(Site) ? Turrets[Site].Get() : nullptr; }
+    bool IsBuilt(int32 Site) const { return Built.Contains(Site); }
+    int32 GetBuiltCount() const { return Built.Num(); }
+    bool IsDefenseEnabled() const { return bDefenseEnabled; }
+    void ToggleSite(int32 Site);
+    const TArray<FRampSample>& GetCoverage() const { return Coverage; }
+    const FRampSample& GetCheckpoint(int32 Index) const { return Coverage[Checkpoints[Index]]; }
+    const FString& GetPlanHint() const { return PlanHint; }
     float GetDistance() const { return Distance; }
 
 protected:
@@ -58,7 +74,10 @@ private:
     void ResetAttack();
     void ToggleFocus();
     void ToggleOverview();
-    void ToggleTurret();
+    void ToggleTurrets();
+    void ChooseSite(FKey Key);
+    void RefreshPlan();
+    void OpenPlan();
     void Strike(FRampTarget& Target);
     void UpdateImpact(float DeltaSeconds);
 
@@ -84,7 +103,14 @@ private:
     TObjectPtr<AAlienRunner> Runner;
 
     UPROPERTY(EditInstanceOnly, Category="Encounter")
-    TObjectPtr<AAutocannon> Turret;
+    TArray<TObjectPtr<AAutocannon>> Turrets;
+
+    TArray<int32> Built;
+    TArray<FRampSample> Coverage;
+    int32 Checkpoints[3] = {};
+    FString PlanHint;
+    bool bDefenseEnabled = true;
+    bool bOpenPlan = true;
 
     UPROPERTY()
     TObjectPtr<UPointLightComponent> Flash;

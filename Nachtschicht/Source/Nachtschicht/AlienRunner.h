@@ -17,6 +17,7 @@ public:
     AAlienRunner();
     void Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend);
     FVector GetAimPoint() const;
+    static FVector AimAlongRoute(const USplineComponent& Route, float Distance);
     void ApplyHit(int32 Damage);
     void Restore();
     int32 GetHealth() const { return Health; }
