@@ -238,6 +238,11 @@ void ARampEncounter::ToggleOverview()
 
 void ARampEncounter::ResetAttack()
 {
+    if (Result.IsSet())
+    {
+        PreviousResult = MoveTemp(Result);
+        Result.Reset();
+    }
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
         Pilot->ResetEquipment();
@@ -259,7 +264,6 @@ void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner)
     Runner.ImpactAge = 0.f;
     Target.ApplyHit(BiteDamage);
     bShattered = Target.Health == 0;
-    if (bShattered && &Target == &Gate) Mission.GateLostAt = Mission.Time;
     ImpactAge = 0.f;
     const FTransform Contact = Route->GetTransformAtDistanceAlongSpline(Runner.Distance, ESplineCoordinateSpace::World);
     Flash->SetWorldLocation(Contact.TransformPositionNoScale(FVector(225, 0, 125)));
@@ -296,7 +300,11 @@ void FRampMission::Advance(double Seconds, bool bInRange)
     Time += Seconds;
     if (HasSample()) return;
     Scan = bInRange ? Scan + Available : 0.;
-    if (Scan >= Duration - 1.e-6) Scan = Duration;
+    if (Scan >= Duration - 1.e-6)
+    {
+        SampleAt = Time - Seconds + Available - (Scan - Duration);
+        Scan = Duration;
+    }
 }
 
 ERampPhase FRampMission::Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const
@@ -431,8 +439,20 @@ void ARampEncounter::StepWave(float Seconds)
         FRampRunner& R = Runners[I];
         if (!R.Actor->IsAlive()) continue;
         const float Old = R.Distance;
+        const bool bGateIntact = Gate.Health > 0;
         const float MoveTime = I < Previous ? Seconds : FMath::Max(0.f, float(Mission.Time - I*SpawnInterval));
         MoveRunner(R, MoveTime, Limit);
+        if (bGateIntact && !Gate.Health)
+        {
+            Mission.GateLostAt = Mission.Time;
+            Mission.GateBreaker = I + 1;
+        }
+        // Count each arrival once, even if a turret kills it before its first bite.
+        if (Old < Route->GetSplineLength() && R.Distance >= Route->GetSplineLength())
+        {
+            if (!Mission.AtCore) Mission.FirstAtCore = Mission.Time;
+            ++Mission.AtCore;
+        }
         R.WalkBlend = FMath::FInterpConstantTo(R.WalkBlend, R.Distance > Old ? 1.f : 0.f, Seconds, 7.f);
         Limit = FMath::Max(0.f, R.Distance - 405.f);
     }
@@ -467,6 +487,23 @@ void ARampEncounter::StepWave(float Seconds)
         else if (Lead != PreviousLead) Pilot->FocusOn(Runners[Lead].Actor);
     }
     Phase = Mission.Resolve(Combat, Core.Health > 0, GetRemaining() == 0, bDrill);
+    if (!bDrill && !IsRunning()) RecordResult(Pilot ? Pilot->GetHits() : 0);
+}
+
+void ARampEncounter::RecordResult(int32 PilotHits)
+{
+    FRampResult& Wave = Result.Emplace();
+    Wave.Mission = Mission;
+    Wave.Outcome = Phase;
+    Wave.CoreHealth = Core.Health;
+    Wave.PilotHits = PilotHits;
+    Wave.bDefenseEnabled = bDefenseEnabled;
+    for (int32 Site : Built)
+    {
+        if (!Wave.Sites.IsEmpty()) Wave.Sites += TEXT("+");
+        Wave.Sites.AppendChar(TCHAR('A' + Site));
+        if (GetCheckpoint(2).InSight(Site)) ++Wave.GateCoverage;
+    }
 }
 
 void ARampEncounter::Tick(float DeltaSeconds)

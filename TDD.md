@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.9 · 25. Dezember 2026**
+**Arbeitsstand 0.10 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -45,16 +45,35 @@ Die drei Schlüsselpunkte für den ersten Test sind der ferne Zulauf, der Klippe
 
 ### Vergleich mit sechs Aufstellungen
 
-Zuerst jede Kombination ohne Schüsse des Piloten spielen, dabei immer denselben Weg zum Messpunkt nehmen. Für die zweite Runde eine knappe Niederlage mit persönlichem Eingreifen wiederholen. Die Tabelle ist ein leeres Protokoll für eine Spieltestrunde.
+**Schritt 1h · 25. Dezember 2026.** Bei zwölf Läufern mit jeweils 70 Trefferpunkten halten drei Aufstellungen den Kern ohne Hilfe. Der Pilot läuft bei jedem Versuch mit denselben Tasteneingaben über beide Stegabschnitte. Nach dem Scan beobachtet er den Kampf vom Messpunkt aus. Nur in der letzten Zeile kehrt er mit zwei Sprüngen zurück und feuert auf den letzten Läufer.
 
-| Plätze | Probe nach Sekunden | Erste Bresche nach Sekunden | Restleben des Kerns | Was kam durch? |
-|---|---|---|---|---|
-| AB | — | — | — | — |
-| AC | — | — | — | — |
-| AD | — | — | — | — |
-| BC | — | — | — | — |
-| BD | — | — | — | — |
-| CD | — | — | — | — |
+Alle Zeiten zählen ab Angriffsbeginn bei 60 simulierten Bildern pro Sekunde. Die Nummer hinter dem Torbruch bezeichnet den Läufer in Startreihenfolge, der den letzten Biss am Tor setzt. „Am Kern“ zählt jeden Läufer beim ersten Erreichen der Angriffsposition, auch wenn er vor seinem ersten Biss fällt.
+
+| Plätze | Probe | Sicht am Tor | Torbruch | Erster am Kern | Am Kern | Ende | Kern von 100 |
+|---|---|---|---|---|---|---|---|
+| A+B | 15,23 s | 2/2 | 44,23 s · #11 | 47,65 s | 1 | 49,87 s | 60 |
+| A+C | 15,23 s | 1/2 | 42,79 s · #10 | 44,98 s | 3 | 53,17 s | 0 |
+| A+D | 15,23 s | 2/2 | 44,20 s · #11 | 46,38 s | 2 | 49,76 s | 80 |
+| B+C | 15,23 s | 1/2 | 38,93 s · #9 | 42,03 s | 2 | 49,45 s | 0 |
+| B+D | 15,23 s | 2/2 | 43,87 s · #11 | 46,05 s | 2 | 50,35 s | 60 |
+| C+D | 15,23 s | 1/2 | 39,77 s · #9 | 41,95 s | 3 | 50,80 s | 0 |
+| A+C mit Pilot | 15,23 s | 1/2 | 42,79 s · #10 | 44,98 s | 3 | 51,13 s | 40 |
+
+**Was bewirkt ein einzelner Umbau?** Von A+C zu A+D bleibt die Westkante besetzt. Der Talplatz C erreicht die Kuppe nicht. Mit D haben beide Kanonen freie Sicht auf den Prüfpunkt am Tor. Das Tor fällt 1,41 s später und der Kern kassiert nur einen Biss. Die Zahl der Ankünfte allein erklärt den Schaden nur teilweise. Bei A+B kommt ein einziger Läufer durch, der zweimal zubeißt.
+
+**Zeit zum Eingreifen.** Bei A+C vergehen zwischen Probe und Torbruch 27,56 s, danach bleiben 10,38 s bis zur Zerstörung des Kerns. Zwei Treffer aus einer Salve retten den Kern 2,04 s vor diesem Zeitpunkt. Das ist der gemessene Vorsprung des [Rettungsversuchs](Nachtschicht/Source/Nachtschicht/Tests/InterventionTest.cpp). Der spätestmögliche Schuss wurde nicht ermittelt.
+
+**Abstimmung.** Die Werte bleiben für die erste Rampe erhalten. Die drei Paare mit C verlieren ohne Hilfe, obwohl C im Einzeltest früh zum Abschuss beiträgt. Für die nächste Karte sollte der Talplatz einen eigenen Vorteil bekommen, etwa freie Sicht auf einen zweiten Anmarschweg. Bei einer einzigen festen Welle ist die Wahl sonst nach wenigen Versuchen gelöst.
+
+**Auswertung im Spiel.** Die [Rundensteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) hält das Ergebnis der abgeschlossenen Welle und das der vorherigen Welle in dieser Spielsitzung fest. **R** behält den letzten Abschluss auch bei einem späteren Abbruch. Ein verpasstes Scanfenster zählt als Abschluss, der Einzeltest bleibt außen vor. Die [Anzeige](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) übernimmt „Sicht am Tor“ aus der Bauvorschau. Der Wert beschreibt die freie Schusslinie zum Prüfpunkt bei ausgerichtetem Rohr. Ladepausen und Drehzeit können den tatsächlichen Beschuss verzögern.
+
+**Wiederholung.** Bei 30, 60 und 120 simulierten Bildern pro Sekunde ergab [Nachtschicht.Wave.Pairs](Nachtschicht/Source/Nachtschicht/Tests/WaveTest.cpp) identische Kampfwerte. Die Probe war je nach Eingabeschritt nach 15,20 s, 15,23 s oder 15,25 s gesichert. Der Vulkan-Lauf bestätigte alle sechs Zeilen ohne Pilotenfeuer. Mit folgendem Aufruf entsteht beim Wechsel von A+C auf A+D die Aufnahme `Nachtschicht/Saved/Screenshots/LinuxEditor/RampComparison.png`.
+
+```bash
+~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
+  -game -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics -NoLiveCoding \
+  -UseFixedTimeStep -fps=60 -ComparisonScreenshots -ExecCmds="Automation RunTests Nachtschicht.Wave.Pairs;Quit"
+```
 
 Wenn alle sechs Aufstellungen gewinnen, zuerst die tatsächlich beschossenen Abschnitte vergleichen. Bei identischen Feuerbereichen Felsen und Plätze verschieben. Bei klar unterschiedlichen Bereichen die Welle schrittweise verdichten. Bei sechs Niederlagen prüfen, ob der Turm freie Ziele erkennt und die Mauer lange genug hält. Pro Vergleich nur eine Variable ändern.
 
@@ -220,7 +239,7 @@ Die [Rundensteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) starte
 
 **Abstimmung.** Bei 100 Trefferpunkten pro Läufer fiel in allen sechs Aufstellungen der Kern. Bei 60 blieb jedes Tor unbeschädigt. Für die Welle sind deshalb vorerst 70 Trefferpunkte eingestellt. Reichweite, Salven und Schaden der Kanonen blieben gleich. Am Actor sind `WaveSize`, `SpawnInterval` und `WaveHealth` einstellbar.
 
-**Welle ohne Eingreifen des Piloten.** Alle Zeiten ab Angriffsbeginn. Die getrennte Vergleichstabelle für die spätere Rettung mit der Pilotenwaffe bleibt offen.
+**Welle ohne Eingreifen des Piloten.** Alle Zeiten ab Angriffsbeginn. Der [Vergleich in Schritt 1h](#vergleich-mit-sechs-aufstellungen) ergänzt die Ankünfte am Kern und die Rettung mit der Pilotenwaffe.
 
 | Plätze | Tor fällt | Ende | Kern von 100 | Übrige Läufer |
 |---|---|---|---|---|
@@ -235,7 +254,7 @@ A+C erledigt den einzelnen Läufer schneller als A+D. In der Welle fehlt C die S
 
 Bei 30, 60 und 120 Bildern pro simulierter Sekunde ergaben sich für jede Aufstellung dieselben Zeiten, Trefferzahlen und Kernwerte. Das ist ein Vergleich der Spielregeln bei festen Zeitschritten. Die tatsächliche Bildrate wurde nicht gemessen. Der Vulkan-Test auf der RTX 5090 mit A+D sicherte die Probe nach 15,23 s.
 
-**Prüfung.** Die [Wellentests](Nachtschicht/Source/Nachtschicht/Tests/WaveTest.cpp) decken die Zeitgrenze, gleichzeitigen Kernverlust, alle sechs Aufstellungen, den Weg mit simulierten WASD-Eingaben, Scanabbruch, eine späte Probenentnahme nach einer frühen Abwehr, Zeitablauf ohne Probe und Neustart während des Angriffs ab. Im Vergleich der Plätze wird der Pilot zum Messpunkt versetzt, um die Aufstellungen isoliert zu prüfen. Der Test `Field` läuft mit A+D über beide Stegabschnitte. Mit `-WaveScreenshots` beendet er den Versuch nach dem ersten Durchlauf und legt fünf Bilder in `Nachtschicht/Saved/Screenshots/LinuxEditor` ab.
+**Prüfung.** Die [Wellentests](Nachtschicht/Source/Nachtschicht/Tests/WaveTest.cpp) decken die Zeitgrenze, gleichzeitigen Kernverlust, alle sechs Aufstellungen, den Weg mit simulierten WASD-Eingaben, Scanabbruch, eine späte Probenentnahme nach einer frühen Abwehr, Zeitablauf ohne Probe und Neustart während des Angriffs ab. In 1f wurde der Pilot für den isolierten Vergleich zum Messpunkt versetzt. Seit 1h läuft er bei allen sechs Paaren. Der Test `Field` läuft mit A+D über beide Stegabschnitte. Mit `-WaveScreenshots` beendet er den Versuch nach dem ersten Durchlauf und legt fünf Bilder in `Nachtschicht/Saved/Screenshots/LinuxEditor` ab.
 
 ```bash
 ~/UnrealEngine/Engine/Binaries/Linux/UnrealEditor ~/Coding/tower-defense/Nachtschicht/Nachtschicht.uproject \
