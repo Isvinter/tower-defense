@@ -91,6 +91,7 @@ void ANachtschichtPilot::UnPossessed()
 
 void ANachtschichtPilot::Move(const FInputActionValue& Value)
 {
+    if (IsTracking()) FocusOn(nullptr);
     const FVector2D Axis = Value.Get<FVector2D>();
     const FRotator Heading(0.f, CameraArm->GetComponentRotation().Yaw, 0.f);
     const FVector Direction = Heading.RotateVector(FVector(Axis.Y, Axis.X, 0.0));
@@ -106,18 +107,39 @@ void ANachtschichtPilot::Zoom(const FInputActionValue& Value)
 void ANachtschichtPilot::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (AActor* Target = CameraTarget.Get())
+    {
+        CameraArm->TargetOffset = Target->GetActorLocation() + FVector(0, 0, 105) - GetActorLocation();
+    }
+    else if (CameraTarget.IsStale())
+    {
+        FocusOn(nullptr);
+    }
     CameraArm->TargetArmLength = FMath::FInterpTo(CameraArm->TargetArmLength, DesiredDistance, DeltaSeconds, 10.f);
     AnimateExosuit(DeltaSeconds);
+}
+
+void ANachtschichtPilot::FocusOn(AActor* Target)
+{
+    CameraTarget = Target;
+    CameraArm->bDoCollisionTest = !Target;
+    CameraArm->TargetOffset = FVector::ZeroVector;
+}
+
+bool ANachtschichtPilot::ReturnToStart()
+{
+    FocusOn(nullptr);
+    if (TeleportTo(SpawnTransform.GetLocation(), SpawnTransform.Rotator()))
+    {
+        GetCharacterMovement()->StopMovementImmediately();
+        GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+        return true;
+    }
+    return false;
 }
 
 void ANachtschichtPilot::FellOutOfWorld(const UDamageType& DamageType)
 {
     // L_Rampe places Kill Z below the playable valley and above the ravine floor.
-    if (TeleportTo(SpawnTransform.GetLocation(), SpawnTransform.Rotator()))
-    {
-        GetCharacterMovement()->StopMovementImmediately();
-        GetCharacterMovement()->SetMovementMode(MOVE_Falling);
-        return;
-    }
-    Super::FellOutOfWorld(DamageType);
+    if (!ReturnToStart()) Super::FellOutOfWorld(DamageType);
 }

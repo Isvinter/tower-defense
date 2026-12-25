@@ -128,7 +128,7 @@ namespace
             case 6:
                 if (!Pilot->GetCharacterMovement()->IsMovingOnGround()) return false;
                 Test.TestTrue(TEXT("Falls return to the core"), FVector::Dist(P, Start) < 50);
-                // Approach the core from the valley via the incline.
+                // Approach the gate from the valley via the incline.
                 Pilot->TeleportTo(FVector(0, -1800, 180), FRotator::ZeroRotator);
                 Key(EKeys::S, true);
                 Key(EKeys::A, true);
@@ -138,9 +138,9 @@ namespace
                 Test.TestTrue(TEXT("Walk on ramp"), P.Z > 520 && P.Z < 600 && Pilot->GetCharacterMovement()->IsMovingOnGround());
                 break;
             case 8:
-                if (P.Y < 2150 || Pilot->GetVelocity().Size2D() > 5) return false;
+                if (P.Y < 1250 || Pilot->GetVelocity().Size2D() > 5) return false;
                 Release();
-                Test.TestTrue(TEXT("Core blocks the pilot"), P.Y < 2300 && FMath::Abs(P.Z - 977) < 5);
+                Test.TestTrue(TEXT("Intact gate blocks the pilot"), P.Y < 1400 && FMath::Abs(P.Z - 977) < 5);
                 Test.TestTrue(TEXT("Camera stays clear of the suit"), FVector::Dist(P, Camera->GetComponentLocation()) > 1500);
                 return true;
             }
