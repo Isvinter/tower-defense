@@ -22,6 +22,8 @@ public:
     virtual void FellOutOfWorld(const UDamageType& DamageType) override;
     bool ReturnToStart();
     void FocusOn(AActor* Target);
+    void ShowOverview(const FVector& Center);
+    bool IsOverview() const { return OverviewCenter.IsSet(); }
     bool IsTracking() const { return CameraTarget.IsValid(); }
 
 protected:
@@ -48,6 +50,8 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="Pilot|Input")
     TObjectPtr<UInputAction> ZoomAction;
 
+    TOptional<FVector> OverviewCenter;
+    float PreviousDistance = 0.f;
     float DesiredDistance = 0.f;
     TWeakObjectPtr<AActor> CameraTarget;
     FTransform SpawnTransform;
