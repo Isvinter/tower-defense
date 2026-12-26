@@ -1,4 +1,5 @@
 #include "Autocannon.h"
+#include "StandardAmmo.h"
 
 #include "AlienRunner.h"
 #include "Components/CapsuleComponent.h"
@@ -145,10 +146,15 @@ EFireControl AAutocannon::CheckShot(const FVector& AimPoint) const
     return EFireControl::Firing;
 }
 
-void AAutocannon::UpdateWeapon(float DeltaSeconds, AAlienRunner* Target)
+void AAutocannon::UpdateWeapon(float DeltaSeconds, AAlienRunner* Target, FTurretMagazine& Magazine)
 {
     if (ShotAge < EffectDuration) UpdateEffects(DeltaSeconds);
     Cooldown = FMath::Max(0.f, Cooldown) - DeltaSeconds;
+    if (bEnabled && !Magazine.Rounds)
+    {
+        Status = EFireControl::Empty;
+        return;
+    }
     if (!bEnabled || !Target)
     {
         Status = bEnabled ? EFireControl::Standby : EFireControl::Offline;
@@ -175,7 +181,7 @@ void AAutocannon::UpdateWeapon(float DeltaSeconds, AAlienRunner* Target)
         Cooldown = FMath::Max(0.f, Cooldown);
         return;
     }
-    if (Cooldown <= 0.f)
+    if (Cooldown <= 0.f && Magazine.Spend())
     {
         Fire(*Target);
         ++ShotsFired;

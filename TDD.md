@@ -586,6 +586,36 @@ Die Abschaltung erfolgt beim nächsten Eingabebild. Die Summe beider Zeiten betr
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 ```
 
+<a id="standardmunition"></a>
+### 3f · Standardmunition
+
+**Startvorrat.** Die Maschinenkanonen führen je 96 Patronen. Die bisherige A+B-Welle verbraucht je 84 Schuss, auf dem Ostweg erreichte ein einzelner Turm bis zu 96. Für die Rampe wählen wir deshalb 32 volle Dreiersalven statt der im GDD für die spätere Spielbalance vorgeschlagenen 30. Mit dem Baupaket schaltet **N** vor dem Start auf einen knappen Vorrat von 72 Patronen pro Turm und wieder zurück. **R** behält diese Wahl bei. Beim Zurücklegen des Pakets gilt wieder der volle Vorrat.
+
+**Werkstatt.** Die [Schmelze](Nachtschicht/Source/Nachtschicht/OreProduction.h) zählt alle gegossenen Barren. Die Presse reserviert einen freien Barren, sobald die Munitionsreserve leer ist, und produziert in zwei Sekunden 60 Schuss. Metall und Arbeitszeit werden erst ab Gussende angerechnet. Freie Barren bleiben auf der Ablage. Die [Presse am Hauptkern](Nachtschicht/Source/Nachtschicht/BaseSmelter.cpp) arbeitet auch dann weiter, wenn das Band hält oder die Außenleitung ausfällt. Die erste Ausbaustufe fasst eine Kiste. Solange Patronen im Lager liegen, bleiben weitere Barren frei.
+
+**Verteilung.** Die [Kanone](Nachtschicht/Source/Nachtschicht/Autocannon.cpp) verbraucht pro abgegebenem Schuss genau eine Patrone. Die Sichtprüfung in der Planung bleibt unabhängig vom Magazin. Ab 48 Schuss oder weniger meldet ein Turm Bedarf. Die [Werkstatt](Nachtschicht/Source/Nachtschicht/StandardAmmo.h) prüft beide Anfragen nach dem Feuern im selben Simulationsschritt. Das leerere Magazin hat Vorrang. Bei gleichem Stand teilen sich die Türme den Rest so gleichmäßig wie möglich. Eine leere Kanone setzt selbstständig wieder ein. Diese lokale Verteilung ist sofortig. Es gibt noch keine Fahrt zu entfernten Geschützen.
+
+**Bilanz.** Gegossene Barren verteilen sich auf freie Barren, die laufende Pressung und fertige Kisten. Jede Kiste enthält 60 Schuss. Zusammen ergeben Nachladungen und Reserve die gesamte Produktion. Pro Turm müssen Startmunition und Nachladungen genau der Summe aus abgegebenen Schüssen und Magazinrest entsprechen.
+
+**Vergleich.** Der [Feldtest](Nachtschicht/Source/Nachtschicht/Tests/AmmoTest.cpp) läuft mit dem Baupaket zu Fuß zum Erzfeld und verbindet die Station nach rund einer Sekunde. Im ersten Versuch trennt er die Leitung sofort wieder. Beide Versuche verwenden A+B ohne Mauer, 72 Schuss je Turm und keinen Pilotenbeschuss.
+
+| Simulierte FPS | Ohne Strom · Kern fällt | Mit Strom · erste Nachladung | Mit Strom · Wellenende | Kernpunkte | Magazinreste A / B |
+|---:|---:|---:|---:|---:|---:|
+| 30 | 51,908 s | 41,033 s | 49,867 s | 60 | 49 / 47 |
+| 60 | 51,908 s | 41,050 s | 49,867 s | 60 | 49 / 47 |
+| 120 | 51,908 s | 41,050 s | 49,867 s | 60 | 49 / 47 |
+
+Ohne Strom waren beide Magazine leer. Mit Strom lieferten zwei Barren 120 Schuss. Bei 60 FPS gingen aus der ersten Kiste 31 Patronen an A und 29 an B. Danach hatten beide Türme je 34 Schuss. Mit vollen Startmagazinen hielt A+B im regulären Vergleich auch ohne Nachschub mit 60 Kernpunkten.
+
+Bei 60 FPS bestanden alle 22 Projekttests mit NullRHI, die neun Außenpostentests zusätzlich bei 30 und 120 FPS. Im gepackten Linux-Spiel bestanden alle neun Außenpostentests mit Vulkan bei 1440 × 810 und 60 FPS. Beide Versuche lieferten dieselben Zeiten und Bestände wie der 60-FPS-Lauf im Editor.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3f/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

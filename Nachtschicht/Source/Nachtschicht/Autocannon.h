@@ -5,13 +5,14 @@
 #include "Autocannon.generated.h"
 
 class AAlienRunner;
+struct FTurretMagazine;
 class UPointLightComponent;
 class USoundBase;
 class UStaticMeshComponent;
 
 enum class EFireControl : uint8
 {
-    Offline, Standby, OutOfRange, Obstructed, Turning, Firing, Cooling
+    Offline, Standby, OutOfRange, Obstructed, Turning, Firing, Cooling, Empty
 };
 
 UCLASS()
@@ -23,7 +24,7 @@ public:
     AAutocannon();
     void ResetWeapon();
     void SetEnabled(bool bNewEnabled);
-    void UpdateWeapon(float DeltaSeconds, AAlienRunner* Target);
+    void UpdateWeapon(float DeltaSeconds, AAlienRunner* Target, FTurretMagazine& Magazine);
     EFireControl CheckShot(const FVector& AimPoint) const;
     EFireControl GetStatus() const { return Status; }
     bool IsEnabled() const { return bEnabled; }
