@@ -20,6 +20,7 @@ public:
 private:
     void DrawEquipment(const ANachtschichtPilot& Pilot, float Scale, float FontScale);
     void DrawMission(const ARampEncounter& Trial, float Scale, float FontScale);
+    void DrawProduction(const ARampEncounter& Trial, const ANachtschichtPilot* Pilot, float Scale, float FontScale);
     void DrawResults(const ARampEncounter& Trial, float Scale, float FontScale);
     void DrawPlan(const ARampEncounter& Trial, float Scale, float FontScale);
     void DrawWallPlan(const ARampEncounter& Trial, float Scale, float FontScale);

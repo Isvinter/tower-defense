@@ -465,6 +465,33 @@ Der Test wechselt nach dem Scan einmal den Standort und bestätigt ihn im nächs
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 ```
 
+<a id="erzbohrer"></a>
+
+### Bohrer und Pufferlager · Schritt 3b
+
+**Förderung.** Beide Standorte nutzen dieselbe Spalte. Sobald der Stationskern aktiv ist, fördert der Bohrer alle drei Sekunden ein Erz. So lässt sich innerhalb der kurzen Welle bereits ein Förderstopp beobachten. Die Rate ist ein Testwert für die Rampe. Die im GDD beschriebene Erholung der Quelle und endliche Erzlinsen folgen später.
+
+[FOreProduction](Nachtschicht/Source/Nachtschicht/OreProduction.h) hält die Bestände in Lager, Anzug und Basis sowie die verstrichene Zeit im laufenden Zyklus. Die Welle aktualisiert diese Werte in Schritten von 1/120 Sekunde. Nach dem vierten Erz stehen Bohrkopf und Zeitzähler still. Wird Platz frei, dauert die nächste Einheit wieder drei Sekunden. Eine Entnahme während eines laufenden Zyklus erhält dessen Fortschritt.
+
+**Transport.** Am Messmast oder bis vier Meter um den aktiven Stationskern lädt **E** bei Bodenkontakt so viel Erz ein, wie im Anzug noch Platz hat. Zwei Kisten passen hinein. Im Umkreis von sechs Metern um den Startpunkt übergibt **E** die Fracht an die Basis. Die Ergebnisanzeige hält alle drei Bestände am Wellenende fest. Ein Neustart leert die laufenden Bestände. Die Lieferung ist freiwillig und hat noch keinen Einfluss auf Munition oder Sieg.
+
+**Prüflauf.** [Nachtschicht.Outpost.Field](Nachtschicht/Source/Nachtschicht/Tests/OutpostTest.cpp) wählt A+B und die Felsnische. Der Pilot wartet, bis das Lager voll ist, nimmt zwei Erz und läuft über beide Stegabschnitte zurück. Ein Entladeversuch auf dem Weg bleibt wirkungslos. Das Lager füllt sich während des Rückwegs wieder. Ein zweiter Tastendruck am Depot darf die Lieferung nicht verdoppeln.
+
+| Simulierte FPS | Bohrer aktiv | Lager voll | Lieferung an Basis | Wellenende |
+|---:|---:|---:|---:|---:|
+| 30 | 20,23 s | 32,23 s | 45,23 s | 49,87 s |
+| 60 | 20,25 s | 32,25 s | 45,25 s | 49,87 s |
+| 120 | 20,26 s | 32,26 s | 45,28 s | 49,87 s |
+
+Alle drei Durchgänge endeten mit vier Erz im Stationslager, leerem Anzug und zwei Erz in der Basis. `Nachtschicht.Outpost.Production` prüft zusätzlich Teilentnahmen, Restzeiten, Kapazitätsgrenzen und die Mengenbilanz bei großen Zeitschritten. Alle 15 Tests liefen bei 60 FPS mit NullRHI erfolgreich durch. Im gepackten Linux-Spiel mit Vulkan bestanden beide Außenpostentests mit denselben Zeiten wie beim 60-FPS-Lauf im Editor. Der Editor ließ sich auch in einer frischen Projektkopie mit erzwungenem Unity-Build kompilieren. Dafür wurden gleichnamige lokale Bezeichner in Drohne, HUD und Pilotenwaffe präzisiert.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3b/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

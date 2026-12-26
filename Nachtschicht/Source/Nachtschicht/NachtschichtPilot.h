@@ -52,6 +52,7 @@ public:
     bool ReturnToStart();
     bool AtDepot() const { return FVector::DistSquared(GetActorLocation(), SpawnTransform.GetLocation()) <= 600.*600.; }
     void CarryKit(bool bCarry);
+    void CarryOre(int32 Count);
     virtual void Landed(const FHitResult& Hit) override;
 
     void UpdateControls(const ARampEncounter& Trial, float Seconds);
@@ -111,6 +112,8 @@ private:
     TObjectPtr<USceneComponent> Torso;
     UPROPERTY()
     TObjectPtr<USceneComponent> Kit;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Cargo;
 
     UPROPERTY()
     TObjectPtr<USceneComponent> Shoulders[2];
