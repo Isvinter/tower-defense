@@ -6,6 +6,7 @@
 
 class AAlienRunner;
 class AAutocannon;
+class UBoxComponent;
 class UPointLightComponent;
 class USplineComponent;
 class UStaticMeshComponent;
@@ -69,6 +70,19 @@ struct FRampResult
     int32 CoreHealth = 0;
     int32 PilotHits = 0;
     bool bDefenseEnabled = false;
+    bool bWall = false;
+    bool bDetour = false;
+};
+
+// Local grid indices in metres. Z identifies the terrace (valley = 0).
+struct FWallPlan
+{
+    FIntVector Cell = FIntVector::ZeroValue;
+    bool bAlong = false;
+    bool bDetour = false;
+
+    FVector Center() const { return FVector(Cell.X*100., Cell.Y*100., 130.); }
+    FVector Extent() const { return bAlong ? FVector(50,350,130) : FVector(350,50,130); }
 };
 
 USTRUCT()
@@ -120,6 +134,14 @@ public:
     const TArray<FRampSample>& GetCoverage() const { return Coverage; }
     const FRampSample& GetCheckpoint(int32 Index) const { return Coverage[Checkpoints[Index]]; }
     const FString& GetPlanHint() const { return PlanHint; }
+    const USplineComponent& GetPath(bool bDetour) const;
+    bool UsesDetour() const { return BuiltWall.IsSet() && BuiltWall->bDetour; }
+    bool IsPlanningWall() const { return bWallMode; }
+    const TOptional<FWallPlan>& GetWall() const { return BuiltWall; }
+    const TOptional<FWallPlan>& GetPreview() const { return Preview; }
+    const TArray<FVector>& GetBuildGrid() const { return Grid; }
+    bool CanBuild() const { return bWallMode && Preview.IsSet() && bValidCell; }
+    float GetDetourSeconds() const;
     float GetDistance() const { return Runners.IsEmpty() ? 0.f : Runners[Lead].Distance; }
 
 protected:
@@ -134,6 +156,16 @@ private:
     void ToggleTurrets();
     void ChooseSite(FKey Key);
     void RefreshPlan();
+    void CreateWall();
+    void ToggleWallMode();
+    void CloseWallMode();
+    void RotateWall();
+    void PlaceWall();
+    void RemoveWall();
+    void UpdatePreview();
+    void RebuildGrid();
+    bool FreeCell(const FWallPlan& Plan) const;
+    const USplineComponent& Path() const { return GetPath(UsesDetour()); }
     void OpenPlan();
     void Strike(FRampTarget& Target, FRampRunner& Runner);
     void PrepareWave();
@@ -146,6 +178,19 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category="Encounter")
     TObjectPtr<USplineComponent> Route;
+
+    UPROPERTY(VisibleAnywhere, Category="Encounter")
+    TObjectPtr<USplineComponent> Bypass;
+
+    UPROPERTY(VisibleAnywhere, Category="Encounter")
+    TObjectPtr<UBoxComponent> Wall;
+
+    TOptional<FWallPlan> BuiltWall;
+    TOptional<FWallPlan> Preview;
+    TArray<FVector> Grid;
+    bool bWallMode = false;
+    bool bAlong = false;
+    bool bValidCell = false;
 
     UPROPERTY(EditInstanceOnly, Category="Encounter")
     FRampTarget Gate;

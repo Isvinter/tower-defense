@@ -44,7 +44,8 @@ namespace
     class FWaveRun : public IAutomationLatentCommand
     {
     public:
-        explicit FWaveRun(FAutomationTestBase& InTest) : Test(InTest) {}
+        explicit FWaveRun(FAutomationTestBase& InTest, bool bFortified = false)
+            : Test(InTest), bWall(bFortified) {}
 
         bool Update() override
         {
@@ -66,6 +67,34 @@ namespace
             };
             auto Press = [&](FKey Button) { Key(Button, true); Key(Button, false); };
             const auto& Mission = Trial->GetMission();
+            // Same walk, wave and towers as Wave.Pairs, with one wall across the valley.
+            if (bWall && Pair == 0 && Setup < 3)
+            {
+                if (Setup == 0)
+                {
+                    Pilot->TestAimPoint = FVector(-500,-2700,0);
+                    Press(EKeys::M);
+                }
+                else if (Setup == 1) Press(EKeys::LeftMouseButton);
+                else
+                {
+                    Pilot->TestAimPoint.Reset();
+                    if (!Trial->UsesDetour()) { Test.AddError(TEXT("Wall failed to divert wave")); return true; }
+                }
+                ++Setup;
+                return false;
+            }
+            if (Step == 9)
+            {
+                Press(EKeys::RightMouseButton);
+                Step = 10;
+                return false;
+            }
+            if (Step == 10)
+            {
+                Test.TestFalse(TEXT("Restored valley"), Trial->GetWall().IsSet());
+                return true;
+            }
             if (Step == 0)
             {
                 if (Trial->IsDrill()) Trial->ToggleDrill();
@@ -149,6 +178,7 @@ namespace
                     return true;
                 }
                 const auto& Result = Trial->GetResult().GetValue();
+                Test.TestTrue(TEXT("Recorded approach"), Result.bWall == bWall && Result.bDetour == bWall);
                 if (!Pair) SampleTime = Mission.SampleAt;
                 Test.TestTrue(TEXT("Same scan on foot"), Mission.HasSample() && Mission.SampleAt > 10. &&
                     FMath::IsNearlyEqual(Mission.SampleAt, SampleTime, .05));
@@ -165,11 +195,11 @@ namespace
                 Test.TestTrue(TEXT("Wave resolved"), Won ? Trial->GetRemaining() == 0 &&
                     Trial->GetLaunched() == 12 && Trial->GetCore().Health > 0 : Trial->GetCore().Health == 0);
                 Wins += int32(Won);
-                Test.AddInfo(FString::Printf(TEXT("Wave %c%c %.2fs: sample %.2fs breach %.2fs by #%d coverage %d at core %d from %.2fs core %d remaining %d hits %d + %d"),
-                    'A'+A, 'A'+B, Mission.Time, Mission.SampleAt, Mission.GateLostAt, Mission.GateBreaker,
+                Test.AddInfo(FString::Printf(TEXT("%s %c%c %.2fs: sample %.2fs breach %.2fs by #%d coverage %d at core %d from %.2fs core %d remaining %d hits %d + %d"),
+                    bWall ? TEXT("East") : TEXT("Wave"), 'A'+A, 'A'+B, Mission.Time, Mission.SampleAt, Mission.GateLostAt, Mission.GateBreaker,
                     Result.GateCoverage, Mission.AtCore, Mission.FirstAtCore, Trial->GetCore().Health, Trial->GetRemaining(),
                     Trial->GetTurret(A)->GetShotsFired(), Trial->GetTurret(B)->GetShotsFired()));
-                if (Pair == 2 && FParse::Param(FCommandLine::Get(), TEXT("ComparisonScreenshots")))
+                if (!bWall && Pair == 2 && FParse::Param(FCommandLine::Get(), TEXT("ComparisonScreenshots")))
                     FScreenshotRequest::RequestScreenshot(TEXT("RampComparison"), false, false);
                 Step = 7;
                 return false;
@@ -183,20 +213,29 @@ namespace
             if (Trial->GetPhase() != ERampPhase::Ready) return false;
             Test.TestTrue(TEXT("Completed wave survives reset"), !Trial->GetResult().IsSet() && Trial->GetPreviousResult().IsSet()
                 && Trial->GetPreviousResult()->Sites == FString::Printf(TEXT("%c+%c"), 'A'+A, 'A'+B));
-            if (++Pair == 6)
+            if (Pair == 5)
             {
                 Trial->ToggleSite(A);
                 Trial->ToggleSite(B);
+                if (bWall)
+                {
+                    Press(EKeys::M);
+                    Step = 9;
+                    return false;
+                }
                 Test.TestTrue(TEXT("At least one layout holds without pilot fire"), Wins > 0);
                 Test.TestTrue(TEXT("At least one layout needs help"), Wins < 6);
                 return true;
             }
+            ++Pair;
             Step = 0;
             return false;
         }
 
     private:
         FAutomationTestBase& Test;
+        const bool bWall;
+        int32 Setup = 0;
         TWeakObjectPtr<ARampEncounter> Trial;
         int32 Step = 0;
         int32 Pair = 0;
@@ -212,6 +251,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWavePairs, "Nachtschicht.Wave.Pairs",
 bool FWavePairs::RunTest(const FString& Parameters)
 {
     ADD_LATENT_AUTOMATION_COMMAND(FWaveRun(*this));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWallPairs, "Nachtschicht.Wall.Pairs",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FWallPairs::RunTest(const FString& Parameters)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(FWaveRun(*this, true));
     return true;
 }
 

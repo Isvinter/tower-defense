@@ -173,7 +173,7 @@ namespace
         // target at each landmark to verify shots independently of burst timing.
         void CheckPreview(UWorld& World, int32 A, int32 B)
         {
-            const auto* Route = Trial->FindComponentByClass<USplineComponent>();
+            const auto* Route = &Trial->GetPath(false);
             auto* Probe = World.SpawnActor<AAlienRunner>();
             const int32 Points[] = { 0, 3, 6 };
             const bool Expected[][3] = { {true,false,true}, {true,true,true}, {true,true,false}, {false,false,true} };

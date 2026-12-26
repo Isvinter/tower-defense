@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.11 · 25. Dezember 2026**
+**Arbeitsstand 0.12 · 26. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -312,6 +312,41 @@ Unreals `BuildCookRun` kompiliert Editor und Spiel, bereitet die Rampe samt Abh�
 ```
 
 **Ergebnis.** Auf der RTX 5090 lief der Wechsel durch alle sechs Aufstellungen in einer Spielsitzung. Nach A+C mit zerstörtem Kern erzielte A+D 80 Kernpunkte. Die Auswertung zeigte beide Runden nebeneinander. Der Rettungsversuch A+C endete mit 40 Kernpunkten. Alle sechs Ergebnisse ohne Eingreifen entsprachen dem [Vergleich aus 1h](#vergleich-mit-sechs-aufstellungen). Ein separater Start mit `-nullrhi -ExecCmds="Input.+key Escape"` bestätigte das reguläre Beenden. Ton, Fensterbetrieb und die Leistung bei freier Bildrate wurden dabei nicht bewertet.
+
+<a id="mauerbau"></a>
+
+### Mauer und Ostweg · Schritt 2a
+
+**Versuch.** Verändert eine einzige Mauer, welche Turmaufstellung den Kern schützt? Auf `L_Rampe` gibt es jetzt zwei handgebaute Anmarschwege. Der Direktweg führt westlich der Felsrippe entlang. Für den Ostweg wurde `NS_Pfeiler_02` um 4,90 m nach Osten verschoben. Die Läufer biegen um die Felsrippe und steigen seitlich auf die Rampe. Beide Wege enden am selben Tor und Kern.
+
+**Bauplanung.** Mit **M** öffnet sich die [Vorschau](Nachtschicht/Source/Nachtschicht/RampHUD.cpp). Türkise Punkte markieren die möglichen Mittelpunkte. Die durchgezogene Linie zeigt den erwarteten Weg, die gestrichelte die Alternative. **Q** dreht um 90°. Linksklick setzt das Segment oder versetzt es. Ein ungültiger Klick lässt den bisherigen Bauplan intakt. **M** bricht die Vorschau ab. Rechtsklick im Baumodus entfernt die Mauer. **R** behält sie beim Neustart. Die Wellenübersicht unterscheidet zwischen freiem Tal, einer Mauer neben dem direkten Weg und einer erzwungenen Umleitung.
+
+**Regeln.** Der [Mauerbau](Nachtschicht/Source/Nachtschicht/RampWall.cpp) speichert den Mittelpunkt in lokalen Meterzellen der Talebene 0 und die Ausrichtung. Das Segment misst 7 × 1 × 2,6 m. Die Grundfläche muss auf die vorgesehene Talfläche passen. Felsen, andere feste Körper und die Pilotenkapsel sperren die Platzierung. Die Vorschau hat keine Kollision. Erst die bestätigte Mauer sperrt Bewegung und Sicht. Für 2a ist in der Planung ein sofort fertiges Segment verfügbar. Bauzeit, Kosten, Angriffe auf das neue Segment und Wiederaufbau sind noch offen.
+
+**Wegwahl.** Die [Rundensteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) verwendet die linearen Splines `RunnerPath` und `EastPath` von `NS_Ansturm`. Der Direktweg hat Vorrang. Schneidet er die um 1,20 m Läuferbreite je Seite erweiterte Grundfläche, gilt der Ostweg. Eine gemeinsame Sperre beider Wege ist in diesem Schritt ausgeschlossen. Alle Läufer folgen der in der Planung festgelegten Route. Bewegung, Schussfelder und Einschlagspunkte verwenden dieselbe Strecke. Beim Umbau der Karte die Startpunkte, den vorletzten Punkt am Tor und den letzten Punkt am Kern deckungsgleich halten. Die mittlere Sichtprobe liegt auf Punkt 3 des Direktwegs oder Punkt 6 des Ostwegs.
+
+**Einzeltest ohne Geschützfeuer.** Die Strecke bis zum Kern wächst von 64,43 auf 86,95 m. Bei 4,4 m/s ergibt sich ein Umweg von 5,12 s. Bei 60 simulierten Bildern pro Sekunde erreichte der Läufer das Tor nach 12,47 s beziehungsweise 17,58 s. Die Abweichung zur Prognose liegt innerhalb eines Bildes.
+
+**Welle mit zwölf Läufern.** Beide Versuche verwenden den gleichen Weg zum Messpunkt und aktive Geschütze ohne Pilotenfeuer. Für den Ostweg steht die Mauer quer auf X −5, Y −27. Die Zahlen gelten für diese Position. Auch der Standort der Mauer kann die Schusslinie verändern.
+
+| Plätze | Kern ohne Mauer | Kern mit Mauer | Tor auf dem Ostweg | Treffer je Turm auf dem Ostweg |
+|---|---:|---:|---|---|
+| A+B | 60 | 100 | hält | 86 + 82 |
+| A+C | 0 | 100 | hält | 90 + 78 |
+| A+D | 80 | 0 | fällt nach 42,84 s | 96 + 64 |
+| B+C | 0 | 100 | hält | 88 + 80 |
+| B+D | 60 | 20 | fällt nach 46,61 s | 94 + 74 |
+| C+D | 0 | 0 | fällt nach 38,88 s | 81 + 58 |
+
+Der Umweg hilft A+C und schadet A+D. In A+C landet der Turm im Tal drei zusätzliche Treffer. Das reicht, um die Welle vor dem Durchbruch abzufangen. In A+D sinkt die Trefferzahl am Tor von 84 auf 64. Die zwölf zusätzlichen Treffer von A gleichen das nur teilweise aus. Für den Spieltest lohnt sich deshalb der Blick auf die gemeinsamen Schussfelder nach dem Setzen der Mauer.
+
+**Prüfung.** [Wall.Detour](Nachtschicht/Source/Nachtschicht/Tests/WallTest.cpp) prüft ungültige Platzierung, Vorschau, Kollision, freie Strecke, Wegwahl, Neustart, Drehung, Versetzen und Entfernen. [Wall.Pairs und Wave.Pairs](Nachtschicht/Source/Nachtschicht/Tests/WaveTest.cpp) vergleichen alle sechs Paare. Die Kampfwerte auf dem Ostweg stimmen bei 30, 60 und 120 simulierten Bildern pro Sekunde überein. Das Paket liegt neben dem Stand aus 1i. Zum Spielen nur die erste Zeile ohne Fortsetzungszeichen ausführen.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-2a/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -WallScreenshots -ExecCmds="Automation RunTests Nachtschicht.Wall;Quit"
+```
 
 ### Speicheraufteilung
 
