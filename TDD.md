@@ -436,6 +436,35 @@ Die Zeiten der Threads und der GPU überlappen sich. Die Spalten lassen sich dah
 
 **Wegberechnung separat.** Nach dem Durchbruch berechnet der Test 50-mal je 100, 300, 1.000 und 3.000 Wegentscheidungen auf derselben geöffneten Strecke. Die vier Durchgänge ergaben für 3.000 Abfragen P95-Werte von 0,015 bis 0,025 ms. Hier greift die schnelle Rückkehr bei freiem Direktweg. Die teuerste Verzweigung bei zwei geschlossenen Wegen bleibt separat zu messen. Für 1.000 und 3.000 sichtbare Gegner, vollständige Kampf-KI und die spätere Nachtszene mit Wetter liegen noch keine Bildzeiten vor.
 
+<a id="aussenposten"></a>
+
+### Erzquelle und Außenposten · Schritt 3a
+
+Auf `L_Rampe` wechselt **E** in der Vorbereitung zwischen Probenauftrag und Expedition. Das Depot liegt im Umkreis von sechs Metern um den Startpunkt des Piloten. Das Paket ist am Rücken des Exoskeletts sichtbar. Mit dem Start der Welle steht der Auftrag fest. Beide Varianten verwenden denselben Messkreis und dieselben Gegner.
+
+**Vermessung und Bau.** Der Pilot muss drei Sekunden am Boden im Messkreis bleiben. Verlässt er ihn vorher, beginnt der Scan erneut. Nach der Vermessung bleibt der Befund erhalten. Standortwahl und Baubefehl erfordern weiterhin Bodenkontakt im Kreis. Die beiden Fundamente liegen relativ zum Messmast bei (−5,50 m, −1,00 m) und (+3,90 m, −5,65 m). [AOreOutpost](Nachtschicht/Source/Nachtschicht/OreOutpost.cpp) erzeugt Ader und Station aus den vorhandenen Blockout-Materialien.
+
+Die Drohne im Paket braucht eine Sekunde für den Anflug und vier für den Druck. Die Mauerdrohne bleibt verfügbar. Ein belegtes Fundament verhindert die Auftragsvergabe. Betritt der Pilot die Baustelle während des Drucks, wartet die Drohne mit der Inbetriebnahme, bis er Platz macht. Dann schaltet die Station die Kollision ein und das Signallicht leuchtet auf.
+
+**Wertung.** Die Station muss spätestens 60 Sekunden nach Wellenbeginn aktiv sein. Die Verteidigung kann länger dauern. Ein früher Sieg über die Läufer lässt die verbleibende Zeit für den Bau. Der Verlust des Hauptkerns beendet den Versuch sofort. **R** entfernt auch einen halbfertigen Bau, erhält die Auftragswahl und stellt das Paket wieder her. Ein abgeschlossener Durchgang bleibt mit Scan- und Bauzeit im Vergleich. Abbau, Angriffe auf den Außenposten und dauerhafte Speicherung stehen noch aus.
+
+**Messung mit A+B.** Der [Spieltest](Nachtschicht/Source/Nachtschicht/Tests/OutpostTest.cpp) läuft über den Steg, wählt Platz 2 und lässt die Türme allein kämpfen. Im zweiten Durchgang prüft er Platz 1, einen Baubefehl aus der Ferne und ein besetztes Fundament. Die Werte sind Simulationszeiten bei festem Zeitschritt.
+
+| FPS | Scan fertig | Station aktiv | Welle abgewehrt |
+|---:|---:|---:|---:|
+| 30 | 15,20 s | 20,23 s | 49,87 s |
+| 60 | 15,23 s | 20,25 s | 49,87 s |
+| 120 | 15,25 s | 20,26 s | 49,87 s |
+
+Der Test wechselt nach dem Scan einmal den Standort und bestätigt ihn im nächsten Bild. Die Bauzeit ab Auftragsvergabe beträgt in allen drei Läufen fünf Sekunden. Alle 14 Automatisierungstests bestanden im Editor bei 60 FPS mit NullRHI. Der Außenpostentest im gepackten Linux-Spiel mit Vulkan bei 1440 × 810 ergab dieselben Zeiten wie der 60-FPS-Lauf im Editor.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3a/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

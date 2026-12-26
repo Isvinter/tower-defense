@@ -3,6 +3,7 @@
 #include "AlienRunner.h"
 #include "Autocannon.h"
 #include "NachtschichtPilot.h"
+#include "OreOutpost.h"
 #include "RampEncounter.h"
 #include "Components/SplineComponent.h"
 #include "Engine/Canvas.h"
@@ -79,7 +80,7 @@ void ARampHUD::DrawHUD()
         {
         case ERampPhase::Ready:    Status = Trial->HasBreaker() ? TEXT("BRECHER   /   BEREIT") : TEXT("LÄUFER   /   BEREIT"); break;
         case ERampPhase::AwaitSample: Status = TEXT("WELLE ABGEWEHRT"); break;
-        case ERampPhase::TimedOut: Status = TEXT("PROBE VERPASST"); break;
+        case ERampPhase::TimedOut: Status = Trial->GetMission().bOutpost ? TEXT("BAUZEIT ABGELAUFEN") : TEXT("PROBE VERPASST"); break;
         case ERampPhase::Approach: Status = Trial->GetRunner()->IsBreaker() ? TEXT("BRECHER IM ANMARSCH") : TEXT("LÄUFER IM ANMARSCH"); break;
         case ERampPhase::BiteGate: Status = TEXT("TOR UNTER ANGRIFF"); break;
         case ERampPhase::Breach:   Status = TEXT("TOR DURCHBROCHEN"); break;
@@ -538,13 +539,16 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         DrawText(Value, Tint, Left+X*S, Y*S, Font, FontScale);
     };
     const bool bWalls = Trial.GetResult()->bWall || (Previous.IsSet() && Previous->bWall);
-    const float Height = (bWalls ? 336.f : 311.f)*S;
+    const bool bStation = Trial.GetResult()->Mission.bOutpost || (Previous.IsSet() && Previous->Mission.bOutpost);
+    const float StationRow = bWalls ? 350.f : 325.f;
+    const float Height = (StationRow - 14.f + (bStation ? 25.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
+    if (bStation) Label(TEXT("Stationskern"), 17, StationRow, Muted);
     DrawRect(Muted, Left+17*S, 63*S, Width-34*S, S);
     Label(TEXT("WELLE"), 17, 36, Text);
-    const TCHAR* RowsText[] = { TEXT("Plätze"), TEXT("Ergebnis"), TEXT("Probe"), TEXT("Sicht am Tor"),
+    const TCHAR* RowsText[] = { TEXT("Plätze"), TEXT("Ergebnis"), TEXT("Scan"), TEXT("Sicht am Tor"),
         TEXT("Torbruch"), TEXT("Durch Läufer"), TEXT("Am Kern"), TEXT("Pilotentreffer"), TEXT("Kernpunkte"), TEXT("Ende") };
     for (int32 I = 0; I < UE_ARRAY_COUNT(RowsText); ++I)
         Label(RowsText[I], 17, 75+I*25, I == 8 ? Text : Muted);
@@ -568,6 +572,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(FString::FromInt(Wave.PilotHits), X, 250, Tint);
         Label(FString::FromInt(Wave.CoreHealth), X, 275, Wave.CoreHealth ? Ice : Alarm);
         Label(Time(M.Time), X, 300, Tint);
+        if (bStation) Label(M.StationAt ? Time(M.StationAt) : FString(M.bOutpost ? TEXT("fehlt") : TEXT("–")), X, StationRow, Tint);
         if (bWalls) Label(M.Breaches ? FString::Printf(TEXT("%d zerstört"), M.Breaches) : M.East ? FString::Printf(TEXT("%d/%d Ost"), M.East, M.Direct+M.East)
                           : FString(Wave.bWall ? TEXT("Weg frei") : TEXT("Keine")), X, 325, Tint);
     };
@@ -580,7 +585,9 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     const auto& Mission = Trial.GetMission();
     const auto Phase = Trial.GetPhase();
     const bool bReady = Phase == ERampPhase::Ready;
-    const bool bDone = Mission.HasSample();
+    const bool bDone = Mission.ObjectiveDone();
+    const auto* Pilot = Cast<ANachtschichtPilot>(PlayerOwner->GetPawn());
+    const bool bChoose = Mission.ChoosingSite() && Trial.AtScanner(Pilot);
     const double Seconds = FMath::Max(0., FRampMission::Window - Mission.Time);
     const FLinearColor Green(.15f, 1.f, .52f);
     const FLinearColor Color = bDone ? Green : (Seconds <= 10. ? Alarm : Ice);
@@ -604,9 +611,34 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         return;
     }
 
-    // The projected circle is the same radius and position as the ground check.
-    if (!bDone)
+    if (bChoose)
     {
+        for (int32 I=0; I<2; ++I)
+        {
+            const FVector Site = Trial.GetOutpost()->Site(I);
+            const bool bSelected = I == Mission.OutpostSite;
+            const FLinearColor Tint = !bSelected ? Muted : Trial.GetOutpost()->Clear(I) ? Amber : Alarm;
+            const FVector P = Project(Site+FVector(0,0,10));
+            if (P.Z <= 0.) continue;
+            for (int32 X : {-1,1})
+                for (int32 Y : {-1,1})
+                {
+                    FVector Corner = Site+FVector(X*180.,Y*180.,10);
+                    FVector A = Project(Corner);
+                    for (FVector Edge : {FVector(-X*135.,0,0), FVector(0,-Y*135.,0)})
+                    {
+                        FVector B = Project(Corner+Edge);
+                        DrawLine(A.X,A.Y,B.X,B.Y,Panel,6*S);
+                        DrawLine(A.X,A.Y,B.X,B.Y,Tint,(bSelected ? 4 : 2)*S);
+                    }
+                }
+            DrawRect(Panel,P.X-14*S,P.Y-14*S,28*S,28*S);
+            DrawText(I ? TEXT("2") : TEXT("1"), Tint, P.X-5*S, P.Y-9*S, Font, FontScale);
+        }
+    }
+    else if (!bDone && !Mission.BuildStartedAt)
+    {
+        // Use the same circle as the ground check.
         const FVector Center = Trial.GetScanCenter() + FVector(0,0,8);
         const FVector Mark = Project(Center);
         const float X = FMath::Clamp(float(Mark.X), 100*S, Canvas->SizeX - 100*S);
@@ -641,12 +673,13 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
             }
         }
         DrawRect(Panel, X-64*S, Y-14*S, 128*S, 28*S);
-        DrawText(TEXT("MESSPUNKT"), Color, X-47*S, Y-8*S, Font, FontScale);
+        DrawText(Mission.bOutpost ? TEXT("ERZQUELLE") : TEXT("MESSPUNKT"), Color, X-47*S, Y-8*S, Font, FontScale);
     }
 
     const float Left = Canvas->SizeX - 346*S;
-    DrawRect(Panel, Left, 22*S, 324*S, 109*S);
-    DrawRect(Color, Left, 22*S, 3*S, 109*S);
+    const float PanelHeight = bReady || bChoose ? 138.f : 109.f;
+    DrawRect(Panel, Left, 22*S, 324*S, PanelHeight*S);
+    DrawRect(Color, Left, 22*S, 3*S, PanelHeight*S);
     auto Label = [&](const FString& Value, float Y, FLinearColor Tint)
     {
         DrawText(Value, Tint, Left+16*S, Y*S, Font, FontScale);
@@ -655,20 +688,37 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     {
         Label(Trial.HasBreaker() ? FString::Printf(TEXT("BRECHER   +   %d LÄUFER"),Trial.Total()-1) :
             FString::Printf(TEXT("WELLE   /   %d LÄUFER"), Trial.Total()), 36, Ice);
-        Label(TEXT("Zum Messpunkt am Gegenhang"), 65, Text);
-        Label(TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
+        Label(Mission.bOutpost ? TEXT("Außenposten am Gegenhang") : TEXT("Zum Messpunkt am Gegenhang"), 65, Text);
+        Label(Mission.bOutpost ? TEXT("3 s Scan + 5 s Bau   /   60 s Zeit") : TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
+        Label(Pilot && Pilot->AtDepot() ? (Mission.bOutpost ? TEXT("[E]   Baupaket zurücklegen") :
+            TEXT("[E]   Baupaket für Außenposten")) : TEXT("Baupaket an der Basis wechseln"), 123, Amber);
         return;
     }
-    Label(bDone ? TEXT("PROBE GESICHERT") : TEXT("PROBE BERGEN"), 36, Color);
+    const TCHAR* Title = bDone ? TEXT("PROBE GESICHERT") : TEXT("PROBE BERGEN");
+    if (Mission.bOutpost)
+        Title = bDone ? TEXT("AUSSENPOSTEN AKTIV") : Mission.BuildStartedAt ? TEXT("STATION IM BAU") :
+            Mission.HasSample() ? TEXT("ERZ VERMESSEN") : TEXT("ERZSCAN   /   3 s");
+    Label(Title, 36, Color);
     if (!bDone) DrawText(FString::Printf(TEXT("%02d s"), int32(FMath::CeilToInt(Seconds))), Color,
                          Left+258*S, 36*S, Font, FontScale);
     DrawRect(FLinearColor(.08,.14,.18), Left+16*S, 66*S, 289*S, 8*S);
-    DrawRect(Green, Left+16*S, 66*S, 289*S*Mission.Scan/FRampMission::Duration, 8*S);
+    const double Progress = Mission.BuildStartedAt ? Mission.BuildProgress() : Mission.Scan/FRampMission::Duration;
+    DrawRect(Green, Left+16*S, 66*S, 289*S*Progress, 8*S);
     if (bDone)
     {
         Label(FString::Printf(TEXT("Läufer abgewehrt    /    %d von %d"),
             Trial.Total()-Trial.GetRemaining(), Trial.Total()), 91, Text);
     }
+    else if (Mission.BuildStartedAt)
+        Label(Mission.AwaitingActivation() ? FString(TEXT("Fundament räumen!")) :
+            FString::Printf(TEXT("Baudrohne    /    %d %%"), int32(Progress*100)), 91, Mission.AwaitingActivation() ? Alarm : Text);
+    else if (bChoose)
+    {
+        Label(Mission.OutpostSite ? TEXT("2   Felsnische     [Q] Wechsel") : TEXT("1   Am Erzfeld     [Q] Wechsel"), 91, Amber);
+        const bool bClear = Trial.GetOutpost()->Clear(Mission.OutpostSite);
+        Label(bClear ? TEXT("[E]   Stationskern bauen   /   5 s") : TEXT("Fundament räumen!"), 120, bClear ? Text : Alarm);
+    }
+    else if (Mission.HasSample()) Label(TEXT("Zum Bau zurück in den Kreis"), 91, Amber);
     else if (Mission.Scan > 0.) Label(FString::Printf(TEXT("Scan läuft    /    %.1f von 3 s"), Mission.Scan), 91, Text);
     else Label(TEXT("Am Messpunkt 3 s im Kreis bleiben"), 91, Text);
 }

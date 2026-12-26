@@ -16,6 +16,11 @@ namespace
     constexpr float StepLength = 140.f;
 }
 
+void ANachtschichtPilot::CarryKit(bool bCarry)
+{
+    Kit->SetVisibility(bCarry, true);
+}
+
 void ANachtschichtPilot::BuildExosuit()
 {
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Box(TEXT("/Engine/BasicShapes/Cube"));
@@ -61,6 +66,13 @@ void ANachtschichtPilot::BuildExosuit()
     Part(TEXT("RoofStripe"), Torso, {35, 0, 165}, {67, 19, 4}, Mark.Object, {9, 0, 0});
     Part(TEXT("Battery"), Torso, {-58, 0, 72}, {42, 114, 111}, Steel.Object);
     Part(TEXT("HeatSink"), Torso, {-57, 0, 121}, {52, 74, 37}, Frame.Object);
+    Kit = Joint(TEXT("OutpostKit"), Torso, {-117,0,96});
+    Part(TEXT("Pod"), Kit, {}, {65,158,105}, Armor.Object);
+    Part(TEXT("PodLid"), Kit, {0,0,55}, {71,164,14}, Mark.Object);
+    for (int32 Side : {-1,1})
+        Part(TEXT("Clamp")+FString::FromInt(Side), Kit, {0,Side*54.,3}, {78,21,128}, Frame.Object);
+    Part(TEXT("Charge"), Kit, {-34,0,17}, {7,65,21}, Glass.Object);
+    CarryKit(false);
     for (int32 Index = 0; Index < 3; ++Index)
     {
         Part(FString::Printf(TEXT("CoolingSlot%d"), Index), Torso, {-81, 0, 83 + 17 * Index},

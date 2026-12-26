@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 26. Dezember 2026** · Ein Brecher rammt die markierte Mauer. Die Drohne schließt die Bresche, sobald der Abschnitt frei ist. [Brecher und Lasttest](TDD.md#brecher) · [Durchbruch und Zeiten](TDD.md#blockade) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
+**Stand vom 26. Dezember 2026** · Der Pilot kann ein Baupaket zum Messplateau tragen, das Erzfeld vermessen und eine Drohne mit dem Bau des ersten Stationskerns beauftragen. [Außenposten](TDD.md#aussenposten) · [Brecher und Lasttest](TDD.md#brecher) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
 
-**Spieltest · 2d Brecher und Wiederaufbau**
+**Spieltest · 3a Erzquelle und Außenposten**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3a/Linux/Nachtschicht.sh
+```
+
+1. Mit **1** und **2** die Türme A+B wählen. An der Basis mit **E** das Baupaket mitnehmen. **Leertaste** startet Welle und Auftrag. Ohne Paket bleibt es beim Probenauftrag.
+2. Mit **S+D** bis zum Knick laufen, D halten und von S auf W wechseln. Im Kreis am Messmast drei Sekunden am Boden bleiben.
+3. **Q** wechselt zwischen Platz 1 am Erzfeld und Platz 2 in der Felsnische. Im Kreis **E** drücken, sobald der gewünschte Platz orange markiert ist. Die Drohne baut fünf Sekunden lang selbstständig. Der Pilot kann sofort umkehren. Die Fläche muss zur Inbetriebnahme frei sein.
+4. Die Station muss innerhalb von 60 Sekunden aktiv sein und die Basis die Welle überstehen. Mit **B** die Verteidigung beobachten. Nach der Welle zeigt der Vergleich die Zeitpunkte für Scan und Stationskern.
+5. **R** entfernt die Station und gibt das Paket für den nächsten Durchgang zurück. Den anderen Standort ausprobieren oder mit **E** das Paket an der Basis ablegen. **V** wechselt zum Einzeltest und legt das Paket ebenfalls ab.
+
+**Für den Spieltest** · Ist beim Blick auf den Gegenhang klar, wann du die Drohne allein lassen kannst? Probiere danach A+C und entscheide, wann du zum Tor zurückkehrst. Die beiden Standorte unterscheiden sich vorerst nur in ihrer Lage. Förderung und Lager folgen in 3b.
+
+**Früherer Spieltest · 2d Brecher und Wiederaufbau**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-2d/Linux/Nachtschicht.sh
@@ -108,9 +122,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 3a Erzquelle und Außenposten**
+**Nächster Schritt · 3b Bohrer und Pufferlager**
 
-Der Pilot vermisst eine Erzquelle und errichtet dort den ersten Stationskern.
+Der erste Bohrer fördert selbstständig Erz ins lokale Lager. Ist es voll, pausiert die Förderung. Sobald wieder Platz frei ist, läuft der Bohrer weiter.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -141,6 +155,13 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 2b · Bauauftrag und Baudrohne | Das Hologramm reserviert Baufläche. Erst das fertige Segment sperrt den Weg. |
 | ☑ | 2c · Blockade und Durchbruch | Mehrere Segmente können beide Wege sperren. Der Gegner greift eine erreichbare Blockade an und nutzt die Bresche. |
 | ☑ | 2d · Brecher und Wiederaufbau | Ein Brecher greift eine markierte Mauer an. Die Baudrohne stellt zerstörte Segmente aus dem Bauplan wieder her. Einen ersten Lasttest beim Durchbruch protokollieren. |
+
+## Meilenstein 3 · Außenposten
+
+| Erledigt | Schritt | Woran der Fortschritt sichtbar wird |
+|---|---|---|
+| ☑ | 3a · Erzquelle und Außenposten | Der Pilot vermisst die Lagerstätte, wählt vor Ort das Fundament und lässt den Stationskern errichten. |
+| ☐ | 3b · Bohrer und Pufferlager | Der erste Bohrer füllt das Lager und hält bei voller Kapazität an. |
 
 ## Danach
 

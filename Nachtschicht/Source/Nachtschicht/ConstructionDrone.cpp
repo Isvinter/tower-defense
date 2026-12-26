@@ -121,8 +121,31 @@ void AConstructionDrone::Build(const FWallOrder& Job)
     const FVector Tip(X,0,Z);
     Seam->SetVisibility(bPrinting);
     Seam->SetRelativeLocation({0,0,Z});
+    WeldAt(Tip, bPrinting, Job.Elapsed);
+}
+
+void AConstructionDrone::LaunchKit(const FTransform& Foundation, FVector Origin)
+{
+    SetActorTransform(Foundation);
+    Dock = Foundation.InverseTransformPosition(Origin);
+    Site->SetVisibility(false, true);
+    Weld->SetLightColor(FLinearColor(1.f,.23f,.025f));
+    SetActorHiddenInGame(false);
+}
+
+void AConstructionDrone::PrintCore(double Travel, double Fraction, double Height)
+{
+    const double Angle = Fraction*6.*UE_DOUBLE_PI;
+    const FVector Tip = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0)*(150.-110.*Fraction)
+        + FVector(0,0,Height);
+    Fly(Travel, Tip + FVector(0,0,360));
+    WeldAt(Tip, Travel >= 1. && Fraction < 1., Fraction*4.);
+}
+
+void AConstructionDrone::WeldAt(FVector Tip, bool bPrinting, double Time)
+{
     Weld->SetRelativeLocation(Tip + FVector(0,0,55));
-    Weld->SetIntensity(bPrinting ? 4800.f + 1000.f*FMath::Sin(Job.Elapsed*75.) : 0.f);
+    Weld->SetIntensity(bPrinting ? 4800.f + 1000.f*FMath::Sin(Time*75.) : 0.f);
     for (int32 I=0; I<Beams.Num(); ++I)
     {
         Beams[I]->SetVisibility(bPrinting);
