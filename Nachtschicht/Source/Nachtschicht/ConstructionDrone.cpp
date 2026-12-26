@@ -105,7 +105,7 @@ void AConstructionDrone::Fly(float Alpha, FVector Destination)
 void AConstructionDrone::Build(const FWallOrder& Job)
 {
     const double Sweep = Job.Progress()*Passes;
-    const bool bPrinting = Job.Elapsed >= FWallOrder::Travel && Sweep < Passes;
+    const bool bPrinting = !Job.bPaused && Job.Elapsed >= FWallOrder::Travel && Sweep < Passes;
     const double X = Hover.X*FMath::Cos(UE_DOUBLE_PI*Sweep);
     const double Z = 16. + LayerHeight*Sweep;
     Fly(FMath::Min(1.,Job.Elapsed/FWallOrder::Travel), FVector(X,0,Hover.Z+Z-16.));

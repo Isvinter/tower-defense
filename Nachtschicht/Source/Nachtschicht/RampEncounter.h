@@ -58,6 +58,7 @@ struct FRampMission
     int32 Direct = 0;
     int32 East = 0;
     int32 Breaches = 0;
+    int32 Rebuilt = 0;
     bool HasSample() const { return Scan >= Duration; }
     void Advance(double Seconds, bool bInRange);
     ERampPhase Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const;
@@ -122,6 +123,9 @@ struct FWallOrder
     FWallPlan Plan;
     double Elapsed = 0.;
     bool bWaitingForRunner = false;
+    int32 RebuildIndex = INDEX_NONE;
+    bool bPaused = false;
+    bool IsRebuild() const { return RebuildIndex != INDEX_NONE; }
     float Progress() const { return FMath::Clamp((Elapsed-Travel)/Print, 0., 1.); }
 };
 
@@ -158,6 +162,11 @@ public:
     int32 GetRemaining() const { return Total() - Killed; }
     int32 Total() const { return bDrill ? 1 : WaveSize; }
     bool IsDrill() const { return bDrill; }
+    bool HasBreaker() const { return bBreaker; }
+    bool AutoRebuild() const { return bAutoRebuild; }
+    static constexpr int32 RepairBudget = 2;
+    static constexpr int32 RamDamage = 50;
+    int32 BreakerTarget() const;
     void ToggleDrill();
     bool IsRunning() const;
     const FRampMission& GetMission() const { return Mission; }
@@ -201,10 +210,14 @@ private:
     void ToggleFocus();
     void ToggleOverview();
     void ToggleTurrets();
+    void ToggleBreaker();
+    void ToggleRebuild();
     void ChooseSite(FKey Key);
     void RefreshPlan();
     void RefreshCoverage();
     void AdvanceOrder(float Seconds);
+    bool ClearForRebuild(const FWallPlan& Plan) const;
+    void DispatchRebuild();
     void CancelOrder();
     void UpdateDrone(float Seconds);
     int32 NextWall(const FRampRunner& Runner) const;
@@ -216,7 +229,7 @@ private:
     void RemoveWall();
     void UpdatePreview();
     void RebuildGrid();
-    bool FreeCell(const FWallPlan& Plan) const;
+    bool FreeCell(const FWallPlan& Plan, bool bRebuild = false) const;
     const USplineComponent& Path() const { return GetPath(UsesDetour()); }
     void OpenPlan();
     void Strike(FRampTarget& Target, FRampRunner& Runner, const FVector& Impact);
@@ -281,6 +294,9 @@ private:
     UPROPERTY(Transient)
     TArray<FRampRunner> Runners;
 
+    UPROPERTY(Transient)
+    TObjectPtr<AAlienRunner> Spare;
+
     FRampMission Mission;
     TOptional<FRampResult> Result;
     TOptional<FRampResult> PreviousResult;
@@ -290,6 +306,8 @@ private:
     int32 Killed = 0;
     int32 Lead = 0;
     bool bDrill = false;
+    bool bBreaker = false;
+    bool bAutoRebuild = false;
 
     UPROPERTY(EditInstanceOnly, Category="Encounter")
     TArray<TObjectPtr<AAutocannon>> Turrets;

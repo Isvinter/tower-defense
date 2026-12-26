@@ -11,5 +11,9 @@ public class Nachtschicht : ModuleRules
             bForceIncludeTestsFolder = true;
         }
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
+        if (target.Configuration != UnrealTargetConfiguration.Shipping)
+        {
+            PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI" });
+        }
     }
 }

@@ -77,10 +77,10 @@ void ARampHUD::DrawHUD()
         FString Status;
         switch (Phase)
         {
-        case ERampPhase::Ready:    Status = TEXT("LÄUFER   /   BEREIT"); break;
+        case ERampPhase::Ready:    Status = Trial->HasBreaker() ? TEXT("BRECHER   /   BEREIT") : TEXT("LÄUFER   /   BEREIT"); break;
         case ERampPhase::AwaitSample: Status = TEXT("WELLE ABGEWEHRT"); break;
         case ERampPhase::TimedOut: Status = TEXT("PROBE VERPASST"); break;
-        case ERampPhase::Approach: Status = TEXT("LÄUFER IM ANMARSCH"); break;
+        case ERampPhase::Approach: Status = Trial->GetRunner()->IsBreaker() ? TEXT("BRECHER IM ANMARSCH") : TEXT("LÄUFER IM ANMARSCH"); break;
         case ERampPhase::BiteGate: Status = TEXT("TOR UNTER ANGRIFF"); break;
         case ERampPhase::Breach:   Status = TEXT("TOR DURCHBROCHEN"); break;
         case ERampPhase::BiteCore: Status = TEXT("KERN UNTER ANGRIFF"); break;
@@ -103,7 +103,7 @@ void ARampHUD::DrawHUD()
         Bar(TEXT("TOR"), Trial->GetGate().Health, Trial->GetGate().MaxHealth, 65, Amber);
         Bar(TEXT("KERN"), Trial->GetCore().Health, Trial->GetCore().MaxHealth, 92, Ice);
         if (Trial->IsDrill())
-            Bar(TEXT("LÄUFER"), Trial->GetRunner()->GetHealth(), Trial->GetRunner()->GetMaxHealth(), 119, Alarm);
+            Bar(Trial->HasBreaker() ? TEXT("BRECHER") : TEXT("LÄUFER"), Trial->GetRunner()->GetHealth(), Trial->GetRunner()->GetMaxHealth(), 119, Alarm);
         else
             Bar(TEXT("ÜBRIG"), Trial->GetRemaining(), Trial->Total(), 119, Alarm);
         if (Count) DrawRect(FLinearColor(.07f,.1f,.14f), 39*Scale, 147*Scale, 265*Scale, Scale);
@@ -142,13 +142,15 @@ void ARampHUD::DrawHUD()
         const float Progress = FMath::Min(.99, Job.Elapsed/(FWallOrder::Travel+FWallOrder::Print));
         DrawRect(Panel,22*Scale,Top*Scale,344*Scale,76*Scale);
         DrawRect(Amber,22*Scale,Top*Scale,3*Scale,76*Scale);
-        const TCHAR* Stage = Job.Elapsed < FWallOrder::Travel ? TEXT("ANFLUG") :
+        const TCHAR* Stage = Job.bPaused ? TEXT("PAUSE") : Job.Elapsed < FWallOrder::Travel ? TEXT("ANFLUG") :
             Job.Progress() < 1.f ? TEXT("DRUCK") : Job.bWaitingForRunner ? TEXT("LÄUFER PASSIERT") : TEXT("PLATZ BELEGT");
-        DrawText(FString::Printf(TEXT("BAUDROHNE    /    %s"), Stage), Amber,
+        DrawText(FString::Printf(TEXT("%s    /    %s"), Job.IsRebuild() ? TEXT("WIEDERAUFBAU") : TEXT("BAUDROHNE"),Stage), Amber,
                  41*Scale,(Top+10)*Scale,Font,FontScale);
         DrawRect(Muted,41*Scale,(Top+37)*Scale,302*Scale,3*Scale);
         DrawRect(Amber,41*Scale,(Top+37)*Scale,302*Scale*Progress,3*Scale);
-        DrawText(Trial->IsPlanningWall() ? TEXT("[RMT]   Auftrag abbrechen") :
+        DrawText(Job.IsRebuild() ? FString::Printf(TEXT("Mauer %d    ·    %s"),Job.RebuildIndex+1,
+                 Job.bPaused ? TEXT("Bereich belegt") : TEXT("Bresche offen")) :
+            Trial->IsPlanningWall() ? TEXT("[RMT]   Auftrag abbrechen") :
             ApproachLabel(*Trial,Trial->PredictRoute(&Job.Plan)),
             Text,41*Scale,(Top+48)*Scale,Font,FontScale);
     }
@@ -182,6 +184,37 @@ void ARampHUD::DrawHUD()
             DrawRect(Panel,P.X-26*Scale,P.Y-5*Scale,52*Scale,10*Scale);
             DrawRect(Color,P.X-24*Scale,P.Y-3*Scale,48*Scale*Fraction,6*Scale);
         }
+    }
+    const int32 Mark = Trial->BreakerTarget();
+    if (Mark != INDEX_NONE && Pilot && Pilot->IsOverview() && (bReady || Trial->IsRunning()))
+    {
+        const auto& Wall = Trial->GetWalls()[Mark];
+        const FVector P = Project(Trial->GetActorTransform().TransformPosition(Wall.Plan.Crossings[0].Impact));
+        for (int32 X : {-1,1})
+            for (int32 Y : {-1,1})
+            {
+                DrawLine(P.X+X*16*Scale,P.Y,P.X,P.Y+Y*16*Scale,Panel,6*Scale);
+                DrawLine(P.X+X*16*Scale,P.Y,P.X,P.Y+Y*16*Scale,Amber,3*Scale);
+            }
+    }
+    if (bPlanning || (!bReady && (Trial->HasBreaker() || Trial->AutoRebuild())))
+    {
+        const float Top = bPlanning ? 516.f : 410.f;
+        const auto& M = Trial->GetMission();
+        DrawRect(Panel,22*Scale,Top*Scale,344*Scale,70*Scale);
+        FString Threat = bReady ? TEXT("Brecher zuschalten") : TEXT("Läufer");
+        if (Trial->HasBreaker())
+        {
+            if (!Trial->GetRunners()[0].Actor->IsAlive()) Threat = TEXT("Brecher gefallen");
+            else if (Mark != INDEX_NONE) Threat = FString::Printf(TEXT("Brecher    ·    Ziel Mauer %d"),Mark+1);
+            else Threat = TEXT("Brecher    ·    Direktweg");
+        }
+        DrawText((bReady ? TEXT("[G]    ") : TEXT("")) + Threat,Trial->HasBreaker() ? Amber : Text,
+            41*Scale,(Top+12)*Scale,Font,FontScale);
+        FString Repair = Trial->AutoRebuild() ? FString::Printf(TEXT("Wiederaufbau    ·    Reserve %d/%d"),
+            ARampEncounter::RepairBudget-M.Rebuilt,ARampEncounter::RepairBudget) : TEXT("Wiederaufbau aus");
+        DrawText((bReady ? TEXT("[H]    ") : TEXT("")) + Repair,Trial->AutoRebuild() ? Ice : Muted,
+            41*Scale,(Top+39)*Scale,Font,FontScale);
     }
     FString Prompt = Phase == ERampPhase::Ready ? TEXT("[LEERTASTE]  Angriff starten") : TEXT("[R]  Zurücksetzen");
     if (bReady)
@@ -324,7 +357,8 @@ void ARampHUD::DrawPlan(const ARampEncounter& Trial, float S, float FontScale)
         DrawRect(Panel, 22*S, 432*S, 344*S, 69*S);
         DrawRect(Amber, 22*S, 432*S, 3*S, 69*S);
         Label(FString::Printf(TEXT("[M]   Mauerbau    ·    %d / %d"),Trial.GetWalls().Num(),Trial.WallBudget),42,444,Amber);
-        Label(ApproachLabel(Trial,Trial.GetWallRoute()),42,472,Text);
+        const FString Prefix = Trial.HasBreaker() && !Trial.IsDrill() ? TEXT("Läufer    ·    ") : TEXT("");
+        Label(Prefix+ApproachLabel(Trial,Trial.GetWallRoute()),42,472,Text,.91f);
     }
     DrawRect(Ice, 22*S, 22*S, 3*S, 402*S);
     Label(TEXT("FEUERSTELLUNGEN"), 42, 40, Ice, 1.14f);
@@ -487,7 +521,8 @@ void ARampHUD::DrawWallPlan(const ARampEncounter& Trial, float S, float FontScal
     else if (Trial.GetWalls().Num() >= Trial.WallBudget) Label(TEXT("Alle Segmente verbaut"),136,Amber);
     else Label(!Ghost.IsSet() ? TEXT("Baufläche im Tal wählen") : bValid ? TEXT("PLATZ FREI") : TEXT("BAU GESPERRT"),136,Tint);
     DrawRect(Muted,41*S,170*S,312*S,S);
-    Label(bValid ? TEXT("WEG NACH DEM BAU") : TEXT("AKTUELLER WEG"), 188, Muted);
+    Label(Trial.HasBreaker() && !Trial.IsDrill() ? (bValid ? TEXT("LÄUFER NACH DEM BAU") : TEXT("WEG DER LÄUFER")) :
+          bValid ? TEXT("WEG NACH DEM BAU") : TEXT("AKTUELLER WEG"), 188, Muted);
     Label(ApproachLabel(Trial,Route),218,RouteColor);
     Label(Route.Blocked() ? TEXT("×    Erster Angriffspunkt") : TEXT("Gestrichelt    /    Alternative"),253,Muted);
 }
@@ -557,8 +592,10 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         if (!Enemy->IsAlive()) continue;
         const FVector P = Project(Enemy->GetAimPoint() + FVector(0,0,180));
         if (P.Z <= 0.) continue;
-        DrawRect(Panel, P.X-21*S, P.Y-6*S, 42*S, 6*S);
-        DrawRect(Alarm, P.X-20*S, P.Y-5*S, 40*S*Enemy->GetHealth()/Enemy->GetMaxHealth(), 4*S);
+        const float HalfWidth = Enemy->IsBreaker() ? 32.f : 20.f;
+        DrawRect(Panel, P.X-(HalfWidth+1)*S, P.Y-6*S, (2*HalfWidth+2)*S, 6*S);
+        DrawRect(Enemy->IsBreaker() ? Amber : Alarm, P.X-HalfWidth*S, P.Y-5*S,
+                 2*HalfWidth*S*Enemy->GetHealth()/Enemy->GetMaxHealth(), 4*S);
     }
 
     if (Trial.GetResult().IsSet())
@@ -616,7 +653,8 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     };
     if (bReady)
     {
-        Label(FString::Printf(TEXT("WELLE   /   %d LÄUFER"), Trial.Total()), 36, Ice);
+        Label(Trial.HasBreaker() ? FString::Printf(TEXT("BRECHER   +   %d LÄUFER"),Trial.Total()-1) :
+            FString::Printf(TEXT("WELLE   /   %d LÄUFER"), Trial.Total()), 36, Ice);
         Label(TEXT("Zum Messpunkt am Gegenhang"), 65, Text);
         Label(TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
         return;
