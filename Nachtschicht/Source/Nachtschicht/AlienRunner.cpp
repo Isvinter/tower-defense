@@ -80,6 +80,46 @@ AAlienRunner::AAlienRunner()
     }
 }
 
+AAlienBreaker::AAlienBreaker()
+{
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Oval(TEXT("/Engine/BasicShapes/Sphere"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Horn(TEXT("/Engine/BasicShapes/Cone"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Shell(TEXT("/Game/Runner/MI_Chitin"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Bone(TEXT("/Game/Runner/MI_Bone"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Ember(TEXT("/Game/Runner/M_Ember"));
+    auto Plate = [this](const FString& Id, FVector Center, FVector Size, FRotator Rotation,
+                        UMaterialInterface* Material, bool bHorn = false)
+    {
+        auto* Mesh = CreateDefaultSubobject<UStaticMeshComponent>(*Id);
+        Mesh->SetupAttachment(Thorax);
+        Mesh->SetStaticMesh(bHorn ? Horn.Object : Oval.Object);
+        Mesh->SetMaterial(0,Material);
+        Mesh->SetRelativeLocationAndRotation(Center,Rotation);
+        Mesh->SetRelativeScale3D(Size/100.);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetGenerateOverlapEvents(false);
+        Mesh->SetCanEverAffectNavigation(false);
+    };
+    Plate(TEXT("BatteringRam"),{112,0,20},{158,195,120},{-26,0,0},Bone.Object);
+    Plate(TEXT("Brow"),{140,0,54},{102,150,56},{-26,0,0},Shell.Object);
+    for (int32 Side : {-1,1})
+    {
+        const FString Id = FString::FromInt(Side);
+        Plate(TEXT("Tusk")+Id,{160,Side*76.,-13},{52,52,136},{-76,Side*16,0},Bone.Object,true);
+        Plate(TEXT("Slit")+Id,{162,Side*64.,24},{71,24,18},{-22,Side*14,0},Ember.Object);
+        for (int32 I=0; I<3; ++I)
+        {
+            const FString Rib = Id+TEXT("_")+FString::FromInt(I);
+            Plate(TEXT("Shield")+Rib,{35-61*I,Side*68.,59-I*5},{134,133-I*14,106},
+                {-32,-Side*24,Side*28},Shell.Object);
+            Plate(TEXT("Ridge")+Rib,{16-61*I,Side*110.,108-I*5},{65,74,164-I*18},
+                {58,-Side*54,0},Bone.Object,true);
+            Plate(TEXT("Vein")+Rib,{46-61*I,Side*86.,105-I*5},{21,68,22},
+                {-22,-Side*24,Side*28},Ember.Object);
+        }
+    }
+}
+
 static FTransform RunnerContact(const USplineComponent& Route, float Distance)
 {
     const auto World = ESplineCoordinateSpace::World;
@@ -115,20 +155,24 @@ void AAlienRunner::ApplyHit(int32 Damage)
     HitTime = GetWorld()->GetTimeSeconds();
 }
 
-void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend)
+void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend, float Lateral)
 {
     const FTransform Contact = RunnerContact(Route, Distance);
-    SetActorLocationAndRotation(Contact.GetLocation(), Contact.GetRotation());
+    SetActorLocationAndRotation(Contact.TransformPosition({0,Lateral,0}), Contact.GetRotation());
 
     const float SinceHit = GetWorld()->GetTimeSeconds() - HitTime;
     const float Collapse = IsAlive() ? 0.f : FMath::SmoothStep(0.f, .42f, SinceHit);
     const float Flinch = FMath::Max(0.f, 1.f - SinceHit * 8.f);
-    const float Stride = Distance / 215.f;
-    const float Windup = FMath::Sin(UE_PI * BitePhase);
+    const bool bHeavy = IsBreaker();
+    const float Stride = Distance / (bHeavy ? 265.f : 215.f);
+    // Lower the shield, brace, then thrust just before impact.
+    const float Windup = bHeavy ? FMath::SmoothStep(0.f,.67f,BitePhase)*(1.f-FMath::SmoothStep(.78f,1.f,BitePhase))
+                                : FMath::Sin(UE_PI * BitePhase);
     const float Heave = 4.f * FMath::Sin(Time * 5.f) + WalkBlend * 5.f * FMath::Sin(4.f * UE_PI * Stride);
-    const FVector Center(34.f * Recoil - 27.f * Windup - 12.f * Flinch, 0,
-                         ThoraxHeight + (Heave + 18.f * Windup) * (1.f - Collapse) - 48.f * Collapse);
-    Thorax->SetRelativeLocationAndRotation(Center, FRotator(10.f * Windup - 5.f * Recoil, 0, 12.f * Flinch + 68.f * Collapse));
+    const FVector Center((bHeavy ? 46.f : 34.f) * Recoil - (bHeavy ? 55.f : 27.f) * Windup - 12.f * Flinch, 0,
+                         ThoraxHeight + (Heave + (bHeavy ? -16.f : 18.f) * Windup) * (1.f - Collapse) - 48.f * Collapse);
+    Thorax->SetRelativeLocationAndRotation(Center, FRotator(bHeavy ? 12.f*Recoil-13.f*Windup : 10.f*Windup-5.f*Recoil,
+                                                          0, 12.f * Flinch + 68.f * Collapse));
     const float Opening = 2.f + 29.f * Windup;
     Jaws[0]->SetRelativeRotation(FRotator(0, -Opening, 0));
     Jaws[1]->SetRelativeRotation(FRotator(0, Opening, 0));
@@ -146,7 +190,7 @@ void AAlienRunner::Pose(const USplineComponent& Route, float Distance, float Tim
         const FVector Knee(112 * Row + 26 * Sweep, (109 + 35 * Collapse) * Side,
                            142 - 122 * Collapse + Lift * .42f + Heave * (1.f - Collapse));
         const FVector Foot(149 * Row + 54 * Sweep, (188 - 38 * FMath::Abs(Row) - 84 * Collapse) * Side, Lift + 46 * Collapse);
-        FitLink(Femurs[I], Base, Knee, 33);
-        FitLink(Talons[I], Knee, Foot, 31);
+        FitLink(Femurs[I], Base, Knee, bHeavy ? 52 : 33);
+        FitLink(Talons[I], Knee, Foot, bHeavy ? 48 : 31);
     }
 }

@@ -103,6 +103,8 @@ void ARampEncounter::BeginPlay()
     {
         Runners.AddDefaulted_GetRef().Actor = GetWorld()->SpawnActor<AAlienRunner>();
     }
+    Spare = GetWorld()->SpawnActor<AAlienBreaker>();
+    Spare->SetActorHiddenInGame(true);
     Gate.Restore();
     Core.Restore();
     RefreshPlan();
@@ -119,6 +121,8 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::B, IE_Pressed, this, &ARampEncounter::ToggleOverview);
         InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurrets);
         InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ARampEncounter::ToggleDrill);
+        InputComponent->BindKey(EKeys::G, IE_Pressed, this, &ARampEncounter::ToggleBreaker);
+        InputComponent->BindKey(EKeys::H, IE_Pressed, this, &ARampEncounter::ToggleRebuild);
         InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
         InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ARampEncounter::RotateWall);
         InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ARampEncounter::PlaceWall).bConsumeInput = false;
@@ -246,11 +250,14 @@ void ARampEncounter::StartAttack()
 void ARampEncounter::LaunchRunner()
 {
     FRampRunner& Runner = Runners[Launched++];
-    Runner.bDetour = UsesDetour();
+    // The breaker commits to the direct approach even when the east path is open.
+    Runner.bDetour = !Runner.Actor->IsBreaker() && UsesDetour();
     Runner.Actor->SetActorHiddenInGame(false);
     if (Runner.bDetour) ++Mission.East;
     else ++Mission.Direct;
     NextLaunch += SpawnInterval;
+    // Leave a construction window between the advance group and reinforcements.
+    if (bBreaker && Launched == 4) NextLaunch += 7.;
 }
 
 bool ARampEncounter::HasLaunchSpace() const
@@ -318,7 +325,8 @@ void ARampEncounter::ResetAttack()
 void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner, const FVector& Impact)
 {
     Runner.ImpactAge = 0.f;
-    Target.ApplyHit(BiteDamage);
+    const bool bRam = Runner.Actor->IsBreaker() && &Target != &Gate && &Target != &Core;
+    Target.ApplyHit(bRam ? RamDamage : BiteDamage);
     bShattered = Target.Health == 0;
     ImpactAge = 0.f;
     Flash->SetWorldLocation(Impact);
@@ -385,7 +393,25 @@ void ARampEncounter::ToggleDrill()
 {
     if (Phase != ERampPhase::Ready) return;
     bDrill = !bDrill;
+    RefreshCoverage();
     PrepareWave();
+}
+
+void ARampEncounter::ToggleBreaker()
+{
+    if (Phase != ERampPhase::Ready) return;
+    bBreaker = !bBreaker;
+    bAutoRebuild = bBreaker;
+    OpenPlan();
+    Swap(Runners[0].Actor,Spare);
+    Spare->SetActorHiddenInGame(true);
+    RefreshCoverage();
+    PrepareWave();
+}
+
+void ARampEncounter::ToggleRebuild()
+{
+    if (Phase == ERampPhase::Ready) bAutoRebuild = !bAutoRebuild;
 }
 
 void ARampEncounter::PrepareWave()
@@ -400,15 +426,16 @@ void ARampEncounter::PrepareWave()
         AAlienRunner* Actor = Runners[I].Actor;
         Runners[I] = FRampRunner();
         Runners[I].Actor = Actor;
-        Actor->Restore(bDrill ? 100 : WaveHealth);
+        Actor->Restore(Actor->IsBreaker() ? 200 : bDrill ? 100 : WaveHealth);
         Actor->SetActorHiddenInGame(I != 0);
     }
-    Runners[0].Actor->Pose(Path(), 0, 0, 0, 0, 0);
+    Runners[0].Actor->Pose(GetPath(!bBreaker && UsesDetour()), 0, 0, 0, 0, 0);
 }
 
 void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
 {
     const auto& Approach = GetPath(Runner.bDetour);
+    const float MoveSpeed = Runner.Actor->IsBreaker() ? Speed*.8f : Speed;
     // Queue behind the preceding survivor. Only the front runner can bite.
     while (Seconds > 0.f && Core.Health > 0)
     {
@@ -416,10 +443,10 @@ void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
         const float Stop = Blocker != INDEX_NONE ? Walls[Blocker].Plan.Crossings[Runner.bDetour].Stop :
             Gate.Health ? GateDistance(Approach) : Approach.GetSplineLength();
         const float End = FMath::Min(Stop, Limit);
-        const float TravelTime = FMath::Max(0.f, End - Runner.Distance) / Speed;
+        const float TravelTime = FMath::Max(0.f, End - Runner.Distance) / MoveSpeed;
         if (Seconds < TravelTime)
         {
-            Runner.Distance = FMath::Min(End, Runner.Distance + Speed * Seconds);
+            Runner.Distance = FMath::Min(End, Runner.Distance + MoveSpeed * Seconds);
             return;
         }
         Runner.Distance = End;
@@ -488,7 +515,7 @@ void ARampEncounter::UpdatePoses(float Seconds)
             R.BiteClock = 0.f;
         }
         R.ImpactAge += Seconds;
-        R.Actor->Pose(Launched ? GetPath(R.bDetour) : Path(), R.Distance, AnimationTime, R.BiteClock / BiteInterval,
+        R.Actor->Pose(GetPath(Launched ? R.bDetour : !bBreaker && UsesDetour()), R.Distance, AnimationTime, R.BiteClock / BiteInterval,
             FMath::Max(0.f, 1.f - 2.f * R.ImpactAge), R.WalkBlend);
     }
 }
@@ -501,6 +528,8 @@ void ARampEncounter::StepWave(float Seconds)
         && FVector::DistSquared2D(Pilot->GetActorLocation(), Center) <= FMath::Square(ScanRadius)
         && FMath::Abs(Pilot->GetCharacterMovement()->GetActorFeetLocation().Z - Center.Z) < 120.f;
     Mission.Advance(Seconds, bScanning);
+    if (bAutoRebuild && !Order.IsSet() && Mission.Breaches > Mission.Rebuilt && Mission.Rebuilt < RepairBudget)
+        DispatchRebuild();
     AdvanceOrder(Seconds);
 
     const int32 Previous = Launched;
@@ -570,7 +599,11 @@ void ARampEncounter::StepWave(float Seconds)
         else if (Lead != PreviousLead) Pilot->FocusOn(Runners[Lead].Actor);
     }
     Phase = Mission.Resolve(Combat, Core.Health > 0, GetRemaining() == 0, bDrill);
-    if (!bDrill && !IsRunning()) RecordResult(Pilot ? Pilot->GetHits() : 0);
+    if (!IsRunning())
+    {
+        if (Order.IsSet() && Order->IsRebuild()) CancelOrder();
+        if (!bDrill) RecordResult(Pilot ? Pilot->GetHits() : 0);
+    }
 }
 
 void ARampEncounter::RecordResult(int32 PilotHits)

@@ -15,7 +15,8 @@ class NACHTSCHICHT_API AAlienRunner : public AActor
 
 public:
     AAlienRunner();
-    void Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend);
+    virtual bool IsBreaker() const { return false; }
+    void Pose(const USplineComponent& Route, float Distance, float Time, float BitePhase, float Recoil, float WalkBlend, float Lateral = 0.f);
     FVector GetAimPoint() const;
     static FVector AimAlongRoute(const USplineComponent& Route, float Distance);
     void ApplyHit(int32 Damage);
@@ -30,9 +31,11 @@ private:
     int32 Health = 0;
     float HitTime = -1.f;
 
+protected:
     UPROPERTY()
     TObjectPtr<USceneComponent> Thorax;
 
+private:
     UPROPERTY()
     TObjectPtr<USceneComponent> Jaws[2];
 
@@ -41,4 +44,14 @@ private:
 
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Talons[6];
+};
+
+UCLASS()
+class NACHTSCHICHT_API AAlienBreaker : public AAlienRunner
+{
+    GENERATED_BODY()
+
+public:
+    AAlienBreaker();
+    virtual bool IsBreaker() const override { return true; }
 };

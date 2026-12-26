@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 26. Dezember 2026** · Beide Wege lassen sich sperren. Die Läufer greifen die erste Mauer auf dem schneller zu öffnenden Weg an. [Durchbruch und Zeiten](TDD.md#blockade) · [Bauzeit und Wegwahl](TDD.md#baudrohne) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
+**Stand vom 26. Dezember 2026** · Ein Brecher rammt die markierte Mauer. Die Drohne schließt die Bresche, sobald der Abschnitt frei ist. [Brecher und Lasttest](TDD.md#brecher) · [Durchbruch und Zeiten](TDD.md#blockade) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
 
-**Spieltest · 2c Blockade und Durchbruch**
+**Spieltest · 2d Brecher und Wiederaufbau**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-2d/Linux/Nachtschicht.sh
+```
+
+1. **1** und **3** für A+C wählen und mit **T** die Türme ausschalten. **G** schaltet auf die Brecherwelle und aktiviert den Wiederaufbau. **H** schaltet die Reparatur separat ein oder aus.
+2. **M** öffnen und bei **X −5, Y −27** mit einem Linksklick quer bauen. Die Drohne fertig bauen lassen. Die orange Raute zeigt das Ziel des Brechers. Die farbige Linie zeigt, welchen Weg die normalen Läufer nehmen.
+3. **Leertaste** startet die Welle. Mit **F** dem Brecher folgen. Er geht trotz des offenen Ostwegs geradeaus und stößt zweimal gegen die Mauer. Nach dem Durchbruch mit **B** zurück in die Übersicht wechseln.
+4. Die nächsten Läufer nutzen die Bresche. Beobachte die Drohne und den Zähler der Ersatzsegmente. Sobald die Mauer wieder steht, nehmen die Verstärkungen den Ostweg. Mit **R**, dann **H** und **Leertaste** denselben Angriff ohne Wiederaufbau vergleichen.
+5. Als zweiten Versuch mit **R**, **H** und **T** wieder Verteidigung und Drohne einschalten. Wie lange hält der Kern, wenn der Pilot am Messpunkt bleibt?
+
+**Grenzfall.** Mit **V** auf den Einzeltest wechseln, **G** und Wiederaufbau aktiviert lassen. Zwei weitere Segmente bei **X −5, Y −32** und **X −5, Y −22** ergänzen. Nach drei Durchbrüchen reichen die zwei Ersatzsegmente für die ersten beiden Lücken. **R** stellt alle fertigen Segmente und die Reserve wieder her. Ohne Brecher und ohne automatischen Wiederaufbau gelten die Regeln aus 2c.
+
+**Früherer Spieltest · 2c Blockade und Durchbruch**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-2c/Linux/Nachtschicht.sh
@@ -94,9 +108,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 2d Brecher und Wiederaufbau**
+**Nächster Schritt · 3a Erzquelle und Außenposten**
 
-Ein Brecher soll eine markierte Mauer gezielt angreifen. Die Baudrohne soll zerstörte Segmente anhand des Bauplans wieder aufbauen. Beim Durchbruch folgt ein erster Lasttest.
+Der Pilot vermisst eine Erzquelle und errichtet dort den ersten Stationskern.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -126,7 +140,7 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 2a · Mauer und Ostweg | Ein gesetztes Segment lenkt den Läufer um die Felsrippe. Vorschau und Laufzeit stimmen überein. |
 | ☑ | 2b · Bauauftrag und Baudrohne | Das Hologramm reserviert Baufläche. Erst das fertige Segment sperrt den Weg. |
 | ☑ | 2c · Blockade und Durchbruch | Mehrere Segmente können beide Wege sperren. Der Gegner greift eine erreichbare Blockade an und nutzt die Bresche. |
-| ☐ | 2d · Brecher und Wiederaufbau | Ein Brecher greift eine markierte Mauer an. Die Baudrohne stellt zerstörte Segmente aus dem Bauplan wieder her. Einen ersten Lasttest beim Durchbruch protokollieren. |
+| ☑ | 2d · Brecher und Wiederaufbau | Ein Brecher greift eine markierte Mauer an. Die Baudrohne stellt zerstörte Segmente aus dem Bauplan wieder her. Einen ersten Lasttest beim Durchbruch protokollieren. |
 
 ## Danach
 

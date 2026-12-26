@@ -401,6 +401,41 @@ Der dritte Bau verlängert die Zeit bis zum Torbruch um 5,11 Sekunden, weil der 
   -UseFixedTimeStep -fps=60 -WallScreenshots -forcelogflush -ExecCmds="Automation RunTests Nachtschicht.Wall;Quit"
 ```
 
+<a id="brecher"></a>
+
+### Brecher und Wiederaufbau · Schritt 2d
+
+**Spielversuch.** Wie lange bleibt eine Bresche für die Verstärkung offen? Auf `L_Rampe` steht ein Segment quer bei X −5, Y −27. Die Geschütze A+C bleiben ausgeschaltet. **G** ersetzt den ersten Läufer durch den Brecher und aktiviert den Wiederaufbau. Mit **H** lässt sich der Wiederaufbau in der Planung separat umschalten. Wer **G** erneut drückt, kehrt zur normalen Gruppe ohne automatische Reparatur zurück.
+
+**Angriff.** Der [Brecher](Nachtschicht/Source/Nachtschicht/AlienRunner.cpp) hat 200 Trefferpunkte, bewegt sich mit 3,52 m/s und folgt dem Direktweg auch bei freiem Ostweg. Die orange Raute markiert die nächste erreichbare Mauer auf seiner Strecke. Er senkt den Kopf und rammt alle 1,1 s mit 50 Schaden. Gegen das obere Tor und den Kern gelten weiterhin 20 Schaden. Die [Angriffssteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) lässt nach der Vierergruppe sieben zusätzliche Sekunden bis zum nächsten Start. Das gibt der Drohne ein Zeitfenster. Die insgesamt zwölf Gegner und die 60 Sekunden für die Probe bleiben gleich.
+
+**Reparatur.** Die [Drohne](Nachtschicht/Source/Nachtschicht/ConstructionDrone.cpp) verwendet den gespeicherten Bauplan. Ein Auftrag beginnt, wenn der Pilot das Fundament freigibt und alle lebenden Gegner auf dem betroffenen Weg die Stelle samt Sicherheitsabstand passiert haben. Ein neu anrückender Gegner unterbricht den Druck. Fortschritt und Reserven bleiben erhalten. Die Drohne hält keine Starts auf. Erst nach dem Abschluss werden die Kollision und die vollen 100 Strukturpunkte desselben Segments wiederhergestellt. Dabei wird eines von zwei Ersatzsegmenten verbraucht. Die Reserve ist ein vorläufiges Budget pro Versuch. Strom und Materiallager werden später angebunden.
+
+**Messung ohne Gegenfeuer.** Die Zeit läuft ab Wellenstart. Bei 60 simulierten Bildern pro Sekunde trifft der Brecher die Mauer nach 4,37 s und öffnet sie nach 5,47 s. Der zweite Gegner ist zu diesem Zeitpunkt bereits auf dem Ostweg. Nummer 3 und 4 laufen durch die Bresche. Die Drohne schließt die Lücke nach 19,12 s, Nummer 5 startet nach 22,05 s wieder nach Osten. Die Reihenfolge blieb bei 30 und 120 simulierten Bildern pro Sekunde gleich.
+
+**Prüfung.** [Wall.Breaker](Nachtschicht/Source/Nachtschicht/Tests/BreakerTest.cpp) vergleicht dieselbe Welle mit und ohne Wiederaufbau. Der Test prüft die markierte Mauer, die beiden Treffer, die Unterbrechung, Schusslinien und Bewegung, die Identität des wiederhergestellten Segments und die Route der Verstärkung. Im Einzeltest mit drei Segmenten auf dem Direktweg öffnet der Brecher alle drei nacheinander. Die Drohne schließt zwei Lücken. Die dritte bleibt bei leerer Reserve offen.
+
+#### Erster Lasttest beim Durchbruch
+
+Das [Messskript](tools/benchmark-breach.sh) startet das gepackte Linux-Spiel viermal nacheinander. Auf der RTX 5090 lief die Tageslichtszene mit Vulkan, 1440 × 810 Pixeln, Qualitätsstufe 3 und ausgeschaltetem Hardware-Raytracing. Die Simulation läuft mit festem Zeitschritt von 1/60 s. Für die tatsächlichen Bildabstände misst der Test die verstrichene Zeit zwischen zwei aufeinanderfolgenden Spielwelt-Updates. Je Lauf werden 390 Bilder von Sekunde 2 bis 8,5 erfasst. P95 ist die Zeit, die 95 Prozent der Messwerte einhalten. Der Spitzenwert umfasst den Durchbruch und die folgenden 0,25 Sekunden Spielzeit.
+
+```bash
+./tools/benchmark-breach.sh /mnt/data_ssd/Unreal/Builds/Nachtschicht-2d
+```
+
+Der [Lasttest](Nachtschicht/Source/Nachtschicht/Tests/BreachLoad.h) erzeugt zusätzliche animierte Läufer in einer kompakten Formation. Sie warten auf den Durchbruch und bewegen sich danach durch die Öffnung. Dafür werden die Modelle verkleinert. Die Brecherwelle und die tatsächliche Zerstörung des Segments laufen parallel. Die Zusatzfiguren haben keine eigene Kampf-KI, keine Kollision und nehmen nicht an der Zielauswahl teil. Die Anzahl bezeichnet die animierten Zusatzfiguren. Verdeckung durch andere Objekte wird dabei nicht herausgerechnet.
+
+| Kamera | Zusatzfiguren | Bilder ≤ 16,67 ms | P95 Bildabstand | P95 Spiel-Thread | P95 Render-Thread | P95 GPU | Spitze beim Bruch |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Übersicht | 0 | 100 % | 2,81 ms | 0,94 ms | 2,39 ms | 1,97 ms | 3,05 ms |
+| Übersicht | 100 | 99,5 % | 9,76 ms | 4,22 ms | 9,83 ms | 2,84 ms | 8,67 ms |
+| Übersicht | 300 | 0,3 % | 24,85 ms | 8,80 ms | 24,71 ms | 4,10 ms | 23,29 ms |
+| Verfolger | 100 | 99,7 % | 9,42 ms | 4,27 ms | 9,34 ms | 2,65 ms | 9,76 ms |
+
+Die Zeiten der Threads und der GPU überlappen sich. Die Spalten lassen sich daher nicht addieren. Die Übersicht mit 300 zusätzlichen Modellen verfehlt das vorläufige 60-FPS-Ziel bereits bei Tageslicht. In diesem Lauf lag der höchste Bildabstand beim Bruch unter dem P95 des gesamten Messfensters. Der stärkste Hinweis auf einen Engpass ist der Render-Thread. Vor größeren Gruppen lohnt ein Vergleich mit weniger einzelnen Mesh-Komponenten pro Tier und vereinfachter Animation in der Distanz.
+
+**Wegberechnung separat.** Nach dem Durchbruch berechnet der Test 50-mal je 100, 300, 1.000 und 3.000 Wegentscheidungen auf derselben geöffneten Strecke. Die vier Durchgänge ergaben für 3.000 Abfragen P95-Werte von 0,015 bis 0,025 ms. Hier greift die schnelle Rückkehr bei freiem Direktweg. Die teuerste Verzweigung bei zwei geschlossenen Wegen bleibt separat zu messen. Für 1.000 und 3.000 sichtbare Gegner, vollständige Kampf-KI und die spätere Nachtszene mit Wetter liegen noch keine Bildzeiten vor.
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

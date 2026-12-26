@@ -39,6 +39,8 @@ namespace
 
 FWallRoute ARampEncounter::PredictRoute(const FWallPlan* Extra) const
 {
+    // In a mixed wave the display predicts the runners. The breaker gets its own marker.
+    const bool bSoloBreaker = bBreaker && bDrill;
     auto Evaluate = [&](bool bEast)
     {
         FWallRoute Choice;
@@ -48,7 +50,7 @@ FWallRoute ARampEncounter::PredictRoute(const FWallPlan* Extra) const
         {
             const auto& Hit = Plan.Crossings[bEast];
             if (!Health || !Hit.Blocks()) return;
-            Choice.BiteSeconds += FMath::DivideAndRoundUp(Health, BiteDamage) * BiteInterval;
+            Choice.BiteSeconds += FMath::DivideAndRoundUp(Health, bSoloBreaker ? RamDamage : BiteDamage) * BiteInterval;
             if (Hit.Stop >= FirstStop) return;
             FirstStop = Hit.Stop;
             Choice.First = Index;
@@ -59,7 +61,7 @@ FWallRoute ARampEncounter::PredictRoute(const FWallPlan* Extra) const
         return Choice;
     };
     const auto Direct = Evaluate(false);
-    if (!Direct.Blocked()) return Direct;
+    if (bSoloBreaker || !Direct.Blocked()) return Direct;
     const auto East = Evaluate(true);
     if (!East.Blocked() || East.BiteSeconds + GetDetourSeconds() < Direct.BiteSeconds) return East;
     return Direct;
@@ -92,6 +94,12 @@ int32 ARampEncounter::GetAttackedWall() const
     return INDEX_NONE;
 }
 
+int32 ARampEncounter::BreakerTarget() const
+{
+    if (!bBreaker || Runners.IsEmpty() || !Runners[0].Actor->IsAlive()) return INDEX_NONE;
+    return NextWall(Runners[0]);
+}
+
 const USplineComponent& ARampEncounter::GetPath(bool bDetour) const
 {
     return bDetour ? *Bypass : *Route;
@@ -102,13 +110,13 @@ float ARampEncounter::GetDetourSeconds() const
     return (Bypass->GetSplineLength()-Route->GetSplineLength()) / Speed;
 }
 
-bool ARampEncounter::FreeCell(const FWallPlan& Plan) const
+bool ARampEncounter::FreeCell(const FWallPlan& Plan, bool bRebuild) const
 {
     const FVector P = Plan.Center(), E = Plan.Extent();
     // The full footprint must fit on the flat valley floor, away from C and the spawn.
     if (Plan.Cell.Z != 0 || P.X-E.X < -1250 || P.X+E.X > 1850 ||
         P.Y-E.Y < -3450 || P.Y+E.Y > -1850 || (P.X-E.X < -750 && P.Y+E.Y > -1950)) return false;
-    if (Walls.Num() >= WallBudget) return false;
+    if (!bRebuild && Walls.Num() >= WallBudget) return false;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ValleyWall), false);
     const FTransform T = GetActorTransform();
     // Inset the query by 1 cm so flush neighbours fit. Clear the painted floor by 4 cm.
@@ -232,10 +240,51 @@ void ARampEncounter::CancelOrder()
     if (Drone) Drone->SetActorHiddenInGame(true);
 }
 
+bool ARampEncounter::ClearForRebuild(const FWallPlan& Plan) const
+{
+    // Let every enemy committed to this crossing pass before welding it shut.
+    for (int32 I=0; I<Launched; ++I)
+    {
+        const auto& R = Runners[I];
+        const auto& Crossing = Plan.Crossings[R.bDetour];
+        if (R.Actor->IsAlive() && Crossing.Blocks() && R.Distance <= Crossing.Exit) return false;
+    }
+    return FreeCell(Plan,true);
+}
+
+void ARampEncounter::DispatchRebuild()
+{
+    if (!Drone || !Drone->IsHidden()) return;
+    for (int32 I=0; I<Walls.Num(); ++I)
+    {
+        const auto& Wall = Walls[I];
+        if (Wall.Target.Health || !ClearForRebuild(Wall.Plan)) continue;
+        auto& Job = Order.Emplace();
+        Job.Plan = Wall.Plan;
+        Job.RebuildIndex = I;
+        Drone->Dispatch(GetActorTransform(),Job.Plan);
+        return;
+    }
+}
+
 void ARampEncounter::AdvanceOrder(float Seconds)
 {
     if (!Order.IsSet()) return;
     FWallOrder& Job = Order.GetValue();
+    if (Job.IsRebuild())
+    {
+        // A repair must never hold back the next spawn. Pause the drone instead.
+        Job.bPaused = !ClearForRebuild(Job.Plan);
+        if (Job.bPaused) return;
+        Job.Elapsed += Seconds;
+        if (Job.Elapsed < FWallOrder::Travel + FWallOrder::Print) return;
+        Walls[Job.RebuildIndex].Target.Restore();
+        ++Mission.Rebuilt;
+        Drone->Finish();
+        Order.Reset();
+        RefreshCoverage();
+        return;
+    }
     Job.Elapsed += Seconds;
     if (Job.Elapsed < FWallOrder::Travel + FWallOrder::Print) return;
 
