@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 26. Dezember 2026** · Der erste Bohrer fördert automatisch Erz ins Stationslager. Der Pilot kann zwei Kisten zur Basis tragen, während der Bohrer die freien Plätze wieder füllt. [Förderung und Testzeiten](TDD.md#erzbohrer) · [Außenposten](TDD.md#aussenposten) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
+**Stand vom 26. Dezember 2026** · Das erste Förderband bringt Erz vom Außenposten zur Basis. Der Standort bestimmt den Weg und die Fahrzeit. [Trassen und Testzeiten](TDD.md#foerderband) · [Bohrer](TDD.md#erzbohrer) · [Außenposten](TDD.md#aussenposten) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3b Bohrer und Pufferlager**
+**Spieltest · 3c Erste automatische Erzlieferung**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3c/Linux/Nachtschicht.sh
+```
+
+1. Mit **1** und **2** A+B wählen, per **E** das Baupaket aufnehmen und mit **Leertaste** starten. Mit **S+D** bis zum Knick laufen, dann mit **W+D** über den Steg zum Messmast.
+2. Drei Sekunden im Kreis bleiben. Mit **Q** die Fahrzeiten vergleichen. Platz 1 am Erzfeld wählen und mit **E** bauen.
+3. Mit **B** in die Übersicht wechseln. Die erste Kiste fährt drei Sekunden nach Inbetriebnahme los. Beobachte die goldenen Markierungen in der Anzeige und die Kisten auf dem Steg. Der Basisbestand steigt erst am Ziel.
+4. Mit **C** das Band während der Fahrt anhalten. Die Kisten bleiben stehen. Der Bohrer füllt das Lager weiter. Am Messmast kannst du mit **E** weiterhin selbst Erz aufnehmen. Mit **C** weiterfahren lassen.
+5. **R** setzt den Versuch zurück. Das Baupaket bleibt am Anzug. Mit **Leertaste** neu starten und diesmal die Felsnische wählen. Wie viel Erz kommt bis zum Wellenende an, wenn du nach dem Bau sofort zur Verteidigung zurückkehrst?
+
+Beide Trassen verlaufen fest am Stegrand. Das Band startet automatisch. Die Lieferung bleibt freiwillig und die Türme haben weiterhin unbegrenzten Nachschub.
+
+**Früherer Spieltest · 3b Bohrer und Pufferlager**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3b/Linux/Nachtschicht.sh
@@ -136,9 +150,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 3c Erste automatische Erzlieferung**
+**Nächster Schritt · 3d Schmelze und Legierungen**
 
-Ein kurzes Förderband bringt die ersten Kisten vom Außenposten zur Basis. Während der Fahrt lässt sich verfolgen, wie viel Erz im Lager, auf dem Band und am Ziel liegt.
+Eine Schmelze an der Basis verarbeitet angeliefertes Erz zu Legierungen. Der Spieler sieht, wie sich ein Lieferstopp auf die Produktion auswirkt.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -176,7 +190,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 |---|---|---|
 | ☑ | 3a · Erzquelle und Außenposten | Der Pilot vermisst die Lagerstätte, wählt vor Ort das Fundament und lässt den Stationskern errichten. |
 | ☑ | 3b · Bohrer und Pufferlager | Der Bohrer stoppt bei vollem Lager und läuft nach einer Entnahme selbstständig wieder an. |
-| ☐ | 3c · Automatische Lieferung | Die erste Kiste erreicht die Basis, während der Pilot weiterkämpft. |
+| ☑ | 3c · Automatische Lieferung | Die erste Kiste erreicht die Basis, während der Pilot weiterkämpft. |
+| ☐ | 3d · Schmelze und Legierungen | Aus dem angelieferten Erz entsteht die erste Legierung. |
 
 ## Danach
 

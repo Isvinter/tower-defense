@@ -141,14 +141,14 @@ void ANachtschichtPilot::FocusOn(AActor* Target)
     CameraArm->TargetOffset = FVector::ZeroVector;
 }
 
-void ANachtschichtPilot::ShowOverview(const FVector& Center)
+void ANachtschichtPilot::ShowOverview(const FVector& Center, float Distance)
 {
     FocusOn(nullptr);
     // Leave room on the near side for the station beyond the end of the route.
     OverviewCenter = Center - CameraArm->GetForwardVector().GetSafeNormal2D() * 480.f;
     CameraArm->bDoCollisionTest = false;
     PreviousDistance = DesiredDistance;
-    DesiredDistance = 14600.f;
+    DesiredDistance = Distance;
 }
 
 bool ANachtschichtPilot::ReturnToStart()

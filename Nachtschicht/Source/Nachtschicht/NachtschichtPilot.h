@@ -71,7 +71,7 @@ public:
     int32 GetHits() const { return Hits; }
     int32 GetKills() const { return Kills; }
     void FocusOn(AActor* Target);
-    void ShowOverview(const FVector& Center);
+    void ShowOverview(const FVector& Center, float Distance = 14600.f);
     bool IsOverview() const { return OverviewCenter.IsSet(); }
     bool IsTracking() const { return CameraTarget.IsValid(); }
 
