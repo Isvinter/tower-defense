@@ -558,6 +558,34 @@ Alle 18 Tests bestanden bei 60 FPS mit NullRHI, die fünf Außenpostentests zus�
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 ```
 
+<a id="stromleitung"></a>
+### 3e · Stromleitung zum Außenposten
+
+**Spielversuch.** Das erste Baupaket enthält eine Leitung mit 80 m Reichweite und drei optionalen Masten. Nach Fertigstellung des Stationskerns steht der Bohrer still. **L** öffnet die Übersicht mit dem Anschluss am Empfangstor der Basis als Start und dem Stationsrelais als Ziel. **Enter** oder ein Klick auf das Ziel bestätigt. Die Direktleitung erreicht beide Standorte. **P** schaltet die gebaute Leitung aus und wieder ein. **C** bleibt der unabhängige Bandschalter.
+
+**Trasse.** [FPowerRoute](Nachtschicht/Source/Nachtschicht/PowerRoute.h) speichert die Anschlüsse und Masten im lokalen Koordinatensystem der Rampe. Der Mausstrahl trifft die Stegebene auf 8 m Höhe. Auf den beiden markierten Flächen zwischen den Bandtrassen lassen sich Masten ohne Raster setzen. Mindestabstand 3 m, Reihenfolge von der Basis zur Station. Die Vorschau misst die geraden Spannweiten zwischen den Mastköpfen. Der Durchhang des [Kabels](Nachtschicht/Source/Nachtschicht/OutpostCable.cpp) ist rein optisch. Die Masten blockieren den Piloten im Prototyp noch nicht.
+
+**Bedienung.** Linksklick setzt einen Mast, Rechtsklick nimmt den letzten zurück und schließt bei leerem Entwurf die Planung. Erneutes **L** oder ein Kamerawechsel verwirft den Entwurf. Beim Umbau bleibt die alte Leitung bis zur Bestätigung im bisherigen Schaltzustand. Die Bestätigung schaltet die neue Leitung ein. Der Entwurf sperrt Schießen und Kraftsprung. Die Welle und die Produktion laufen weiter.
+
+**Betrieb.** Nur der Bohrer hängt an der Außenleitung. [FOreProduction](Nachtschicht/Source/Nachtschicht/OreProduction.h) hält die Bohrzeit bei fehlender Versorgung fest. Der Pilot kann weiterhin Erz entnehmen. Das Band transportiert auch gepuffertes Erz und die Schmelze schließt ihre Chargen ab. Die Ergebniszeile „Ohne Strom“ summiert die Zeit ohne Anschluss und alle Abschaltungen ab Fertigstellung der Station. Der Vergleichswert bleibt beim Neustart erhalten. Leistungslimits, Gegnerangriffe auf Masten und Akkus folgen später.
+
+**Prüflauf.** Der [Feldtest](Nachtschicht/Source/Nachtschicht/Tests/PowerTest.cpp) setzt einen Mast am Stegknick, nimmt ihn zurück, setzt ihn neu und bestätigt am Stationsrelais. Ein zweiter Entwurf wird verworfen. Während der ersten Fahrt fällt die Leitung für gut sieben Sekunden aus. Die Kiste erreicht die Basis, der Bohrer behält seinen Fortschritt. Die nächste Kiste fährt nach der Restzeit ab.
+
+| Simulierte FPS | Bohrzeit vor Ausfall | Restzeit nach Einschalten |
+|---:|---:|---:|
+| 30 | 1,433 s | 1,567 s |
+| 60 | 1,400 s | 1,600 s |
+| 120 | 1,392 s | 1,608 s |
+
+Die Abschaltung erfolgt beim nächsten Eingabebild. Die Summe beider Zeiten beträgt jeweils drei Sekunden. Alle 20 Projekttests bestanden mit NullRHI bei 60 FPS, die sieben Außenpostentests zusätzlich bei 30 und 120 FPS. Im gepackten Linux-Spiel mit Vulkan bei 1440 × 810 und 60 FPS bestanden alle sieben Außenpostentests. Die Mausplatzierung ergab 67,82 m Leitung über den Stegknick, der Bohrer lief nach 1,600 s Restzeit in den nächsten Zyklus.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3e/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "OreProduction.h"
+#include "PowerRoute.h"
 #include "RampEncounter.generated.h"
 
 class AAlienRunner;
@@ -11,6 +12,7 @@ class AConstructionDrone;
 class AOreOutpost;
 class AOreConveyor;
 class ABaseSmelter;
+class AOutpostCable;
 class ANachtschichtPilot;
 class UPointLightComponent;
 class USplineComponent;
@@ -59,6 +61,10 @@ struct FRampMission
     double BuildStartedAt = 0.;
     double StationAt = 0.;
     FOreProduction Ore;
+    FPowerRoute Power;
+    bool bIsolated = false;
+    double UnpoweredSeconds = 0.;
+    bool Powered() const { return Power.Installed() && !bIsolated; }
     double Time = 0.;
     double Scan = 0.;
     double SampleAt = 0.;
@@ -200,6 +206,12 @@ public:
     bool CanDeliver(const ANachtschichtPilot* Pilot) const;
     const AOreOutpost* GetOutpost() const;
     const AOreConveyor* GetConveyor() const;
+    bool IsRouting() const { return Draft.Installed(); }
+    const FPowerRoute& GetDraft() const { return Draft; }
+    const TOptional<FVector>& GetPoleCursor() const { return PoleCursor; }
+#if WITH_DEV_AUTOMATION_TESTS
+    TOptional<FVector> TestPoleFoot;
+#endif
     static constexpr int32 SiteCount = 4;
     static constexpr int32 Budget = 2;
     AAutocannon* GetTurret(int32 Site) const { return Turrets.IsValidIndex(Site) ? Turrets[Site].Get() : nullptr; }
@@ -241,6 +253,12 @@ private:
     void ToggleRebuild();
     void Interact();
     void ToggleConveyor();
+    void ToggleRouting();
+    void ConfirmCable();
+    void TogglePower();
+    void UpdatePoleCursor();
+    void PrimaryClick();
+    void SecondaryClick();
     void CycleSiteOrRotate();
     void ChooseSite(FKey Key);
     void RefreshPlan();
@@ -333,6 +351,10 @@ private:
     TObjectPtr<AOreConveyor> Conveyor;
     UPROPERTY(Transient)
     TObjectPtr<ABaseSmelter> Smelter;
+    UPROPERTY(Transient)
+    TObjectPtr<AOutpostCable> Cable;
+    FPowerRoute Draft;
+    TOptional<FVector> PoleCursor;
     FRampMission Mission;
     TOptional<FRampResult> Result;
     TOptional<FRampResult> PreviousResult;

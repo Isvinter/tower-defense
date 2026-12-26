@@ -27,16 +27,16 @@ bool FSmelterRules::RunTest(const FString& Parameters)
     // Mix hand and belt deliveries. The second crate arrives at the very
     // end of an update, so the first batch must still have its full duration.
     FOreProduction Ore;
-    Ore.Advance(3.);
+    Ore.Advance(3.,true);
     Ore.Load();
     Ore.Unload();
     Ore.Belt.Travel = 10.;
-    Ore.Advance(13.);
+    Ore.Advance(13.,true);
     TestTrue(TEXT("One pilot crate and one automatic arrival"), Ore.Delivered==2 &&
         Ore.Belt.Received==1 && Ore.Smelter.Remaining==3. && !Ore.Smelter.Ingots);
     auto Fixed = Ore;
-    Ore.Advance(36.);
-    for (int32 I=0; I<4320; ++I) Fixed.Advance(1./120.);
+    Ore.Advance(36.,true);
+    for (int32 I=0; I<4320; ++I) Fixed.Advance(1./120.,true);
     TestTrue(TEXT("Long and fixed updates agree"), Ore.Smelter.Stock==Fixed.Smelter.Stock &&
         Ore.Smelter.Ingots==Fixed.Smelter.Ingots && FMath::IsNearlyEqual(Ore.Smelter.Remaining,Fixed.Smelter.Remaining,1.e-6));
     return true;
