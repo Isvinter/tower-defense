@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "OreProduction.h"
 #include "RampEncounter.generated.h"
 
 class AAlienRunner;
@@ -55,6 +56,7 @@ struct FRampMission
     int32 OutpostSite = 0;
     double BuildStartedAt = 0.;
     double StationAt = 0.;
+    FOreProduction Ore;
     double Time = 0.;
     double Scan = 0.;
     double SampleAt = 0.;
@@ -192,6 +194,8 @@ public:
     FVector GetScanCenter() const { return GetActorTransform().TransformPosition(ScanCenter); }
     float GetScanRadius() const { return ScanRadius; }
     bool AtScanner(const ANachtschichtPilot* Pilot) const;
+    bool AtStorage(const ANachtschichtPilot* Pilot) const;
+    bool CanDeliver(const ANachtschichtPilot* Pilot) const;
     const AOreOutpost* GetOutpost() const;
     static constexpr int32 SiteCount = 4;
     static constexpr int32 Budget = 2;
@@ -231,7 +235,7 @@ private:
     void ToggleTurrets();
     void ToggleBreaker();
     void ToggleRebuild();
-    void UseKit();
+    void Interact();
     void CycleSiteOrRotate();
     void ChooseSite(FKey Key);
     void RefreshPlan();

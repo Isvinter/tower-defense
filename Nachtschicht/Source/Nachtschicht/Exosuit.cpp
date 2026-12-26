@@ -1,4 +1,5 @@
 #include "NachtschichtPilot.h"
+#include "OreProduction.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -19,6 +20,11 @@ namespace
 void ANachtschichtPilot::CarryKit(bool bCarry)
 {
     Kit->SetVisibility(bCarry, true);
+}
+
+void ANachtschichtPilot::CarryOre(int32 Count)
+{
+    for (int32 I=0; I<Cargo.Num(); ++I) Cargo[I]->SetVisibility(I<Count,true);
 }
 
 void ANachtschichtPilot::BuildExosuit()
@@ -73,6 +79,17 @@ void ANachtschichtPilot::BuildExosuit()
         Part(TEXT("Clamp")+FString::FromInt(Side), Kit, {0,Side*54.,3}, {78,21,128}, Frame.Object);
     Part(TEXT("Charge"), Kit, {-34,0,17}, {7,65,21}, Glass.Object);
     CarryKit(false);
+    for (int32 I=0; I<FOreProduction::CargoLimit; ++I)
+    {
+        const FString Id = FString::FromInt(I);
+        auto* Crate = Joint(TEXT("Cargo")+Id, Torso, {-120,(I-.5)*85.,99});
+        Part(TEXT("Case")+Id, Crate, {}, {73,77,109}, Frame.Object);
+        Part(TEXT("Seal")+Id, Crate, {0,0,45}, {81,83,27}, Armor.Object);
+        Part(TEXT("Ore")+Id, Crate, {0,0,65}, {60,60,25}, Armor.Object, {12,15,0});
+        Part(TEXT("Tag")+Id, Crate, {-38,0,0}, {8,55,18}, Glass.Object);
+        Cargo.Add(Crate);
+    }
+    CarryOre(0);
     for (int32 Index = 0; Index < 3; ++Index)
     {
         Part(FString::Printf(TEXT("CoolingSlot%d"), Index), Torso, {-81, 0, 83 + 17 * Index},

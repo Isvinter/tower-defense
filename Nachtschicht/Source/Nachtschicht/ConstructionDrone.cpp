@@ -11,7 +11,7 @@ namespace
 {
     constexpr int32 Passes = 6;
     constexpr double LayerHeight = 240. / Passes;
-    const FVector Hover(-305, 0, 460);
+    const FVector WallHoverOffset(-305, 0, 460);
 }
 
 AConstructionDrone::AConstructionDrone()
@@ -106,9 +106,9 @@ void AConstructionDrone::Build(const FWallOrder& Job)
 {
     const double Sweep = Job.Progress()*Passes;
     const bool bPrinting = !Job.bPaused && Job.Elapsed >= FWallOrder::Travel && Sweep < Passes;
-    const double X = Hover.X*FMath::Cos(UE_DOUBLE_PI*Sweep);
+    const double X = WallHoverOffset.X*FMath::Cos(UE_DOUBLE_PI*Sweep);
     const double Z = 16. + LayerHeight*Sweep;
-    Fly(FMath::Min(1.,Job.Elapsed/FWallOrder::Travel), FVector(X,0,Hover.Z+Z-16.));
+    Fly(FMath::Min(1.,Job.Elapsed/FWallOrder::Travel), FVector(X,0,WallHoverOffset.Z+Z-16.));
     for (int32 I=0; I<PrintLayers.Num(); ++I)
     {
         const double Fraction = FMath::Clamp(Sweep-I,0.,1.);
@@ -170,6 +170,6 @@ void AConstructionDrone::Return(float Seconds)
 {
     ReturnTime += Seconds;
     Weld->SetIntensity(11000.f*FMath::Max(0.f,1.f-ReturnTime/.35f));
-    Fly(1.f-ReturnTime/FWallOrder::Travel, Hover+FVector(0,0,240));
+    Fly(1.f-ReturnTime/FWallOrder::Travel, WallHoverOffset+FVector(0,0,240));
     if (ReturnTime >= FWallOrder::Travel) SetActorHiddenInGame(true);
 }

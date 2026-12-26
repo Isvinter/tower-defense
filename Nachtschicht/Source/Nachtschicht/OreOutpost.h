@@ -7,6 +7,7 @@
 class AConstructionDrone;
 class UBoxComponent;
 class UPointLightComponent;
+struct FOreProduction;
 
 // Two surveyed foundations on the far ledge of L_Rampe, relative to the mast.
 UCLASS()
@@ -22,6 +23,7 @@ public:
     void Deploy(int32 Index, FVector Origin);
     void Print(double Progress);
     void Activate();
+    void UpdateProduction(const FOreProduction& Ore);
     bool IsOnline() const;
 
 private:
@@ -31,6 +33,17 @@ private:
     TObjectPtr<UBoxComponent> Body;
     UPROPERTY()
     TObjectPtr<UBoxComponent> Deposit;
+    UPROPERTY()
+    TObjectPtr<UBoxComponent> Rig;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Carriage;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Spindle;
+    UPROPERTY()
+    TObjectPtr<UPointLightComponent> WorkLight;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Containers;
+    int32 ShownStock = INDEX_NONE;
     UPROPERTY()
     TObjectPtr<UPointLightComponent> Beacon;
     UPROPERTY()

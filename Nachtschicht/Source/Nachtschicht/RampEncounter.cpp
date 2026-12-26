@@ -126,7 +126,7 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::G, IE_Pressed, this, &ARampEncounter::ToggleBreaker);
         InputComponent->BindKey(EKeys::H, IE_Pressed, this, &ARampEncounter::ToggleRebuild);
         InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
-        InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::UseKit);
+        InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
         InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ARampEncounter::CycleSiteOrRotate);
         InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ARampEncounter::PlaceWall).bConsumeInput = false;
         InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ARampEncounter::RemoveWall).bConsumeInput = false;
@@ -437,7 +437,20 @@ void ARampEncounter::CycleSiteOrRotate()
         Mission.OutpostSite = 1 - Mission.OutpostSite;
 }
 
-void ARampEncounter::UseKit()
+bool ARampEncounter::AtStorage(const ANachtschichtPilot* Pilot) const
+{
+    if (!Mission.StationAt || !Pilot || !Pilot->GetCharacterMovement()->IsMovingOnGround()) return false;
+    const FVector Feet = Pilot->GetCharacterMovement()->GetActorFeetLocation();
+    const FVector Site = Outpost->Site(Mission.OutpostSite);
+    return AtScanner(Pilot) || (FMath::Abs(Feet.Z - Site.Z) < 120. && FVector::DistSquared2D(Feet, Site) <= 400.*400.);
+}
+
+bool ARampEncounter::CanDeliver(const ANachtschichtPilot* Pilot) const
+{
+    return Mission.Ore.Carried && Pilot && Pilot->AtDepot() && Pilot->GetCharacterMovement()->IsMovingOnGround();
+}
+
+void ARampEncounter::Interact()
 {
     auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (!Pilot || bDrill) return;
@@ -453,6 +466,12 @@ void ARampEncounter::UseKit()
         Pilot->CarryKit(false);
         Outpost->Deploy(Mission.OutpostSite, Pilot->GetActorLocation());
     }
+    else if (IsRunning() && Mission.StationAt)
+    {
+        if (AtStorage(Pilot)) Mission.Ore.Load();
+        else if (CanDeliver(Pilot)) Mission.Ore.Unload();
+        Pilot->CarryOre(Mission.Ore.Carried);
+    }
 }
 
 void ARampEncounter::PrepareWave()
@@ -462,7 +481,10 @@ void ARampEncounter::PrepareWave()
     Mission.bOutpost = bCarry;
     Outpost->ResetSite(bCarry);
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
+    {
         Pilot->CarryKit(bCarry);
+        Pilot->CarryOre(0);
+    }
     WaveRemainder = 0.;
     NextLaunch = 0.;
     Lead = Launched = Killed = 0;
@@ -570,7 +592,8 @@ void ARampEncounter::StepWave(float Seconds)
 {
     auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0));
     Mission.Advance(Seconds, !bDrill && AtScanner(Pilot));
-    if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 && Outpost->Clear(Mission.OutpostSite))
+    if (Mission.StationAt) Mission.Ore.Advance(Seconds);
+    else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 && Outpost->Clear(Mission.OutpostSite))
     {
         Mission.StationAt = Mission.Time;
         Outpost->Activate();
@@ -704,5 +727,6 @@ void ARampEncounter::Tick(float DeltaSeconds)
         for (int32 Site : Built) Turrets[Site]->UpdateWeapon(DeltaSeconds, nullptr);
     }
     UpdateDrone(DeltaSeconds);
-    if (Mission.BuildStartedAt && !Mission.StationAt) Outpost->Print(Mission.BuildProgress());
+    if (Mission.StationAt) Outpost->UpdateProduction(Mission.Ore);
+    else if (Mission.BuildStartedAt) Outpost->Print(Mission.BuildProgress());
 }

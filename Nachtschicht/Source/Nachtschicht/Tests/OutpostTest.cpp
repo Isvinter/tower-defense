@@ -17,8 +17,9 @@ namespace
     {
         enum class EStep
         {
-            Setup, Kit, Launch, Walk, Turn, Stop, Scan, Choose, Confirm, Print, Finish, Outcome,
-            Reset, Second, Remote, Return, Occupy, Wait, Release, Drill, Cleanup
+            Setup, Kit, Launch, Walk, Turn, Stop, Scan, Choose, Confirm, Print, Finish,
+            FirstOre, Full, Collect, Depart, Bridge, Back, Deliver, Outcome,
+            Restart, Reset, Second, Remote, Return, Occupy, Wait, Release, Drill, Cleanup
         };
 
     public:
@@ -51,7 +52,7 @@ namespace
             };
             if (Step != EStep::Setup && World->GetTimeSeconds()-Start > 90.)
             {
-                for (FKey Button : {EKeys::S, EKeys::W, EKeys::D}) Key(Button, false);
+                for (FKey Button : {EKeys::S, EKeys::W, EKeys::D, EKeys::A}) Key(Button, false);
                 Test.AddError(FString::Printf(TEXT("Outpost stalled at step %d, %s, time %.2f"),int32(Step),*P.ToString(),M.Time));
                 return true;
             }
@@ -121,7 +122,7 @@ namespace
             case EStep::Print:
                 if (M.BuildProgress() < .72) break;
                 Test.TestTrue(TEXT("Single order, no early collision"), M.OutpostSite == 1 &&
-                    M.BuildStartedAt == BuildStart && !Station->IsOnline());
+                    M.BuildStartedAt == BuildStart && !Station->IsOnline() && M.Ore.Elapsed == 0.);
                 Shot(TEXT("OutpostPrint"));
                 Step = EStep::Finish;
                 break;
@@ -130,20 +131,79 @@ namespace
                 Test.TestTrue(TEXT("Station online after five seconds"), Station->IsOnline() &&
                     FMath::IsNearlyEqual(M.StationAt-BuildStart,M.BuildDuration,1.e-5));
                 Shot(TEXT("OutpostBuilt"));
+                Press(EKeys::E);
+                Step = EStep::FirstOre;
+                break;
+            case EStep::FirstOre:
+                if (!M.Ore.Stored) break;
+                Test.TestTrue(TEXT("First ore after one full cycle"), M.Ore.Stored == 1 && !M.Ore.Carried &&
+                    FMath::IsNearlyEqual(M.Time-M.StationAt, M.Ore.Cycle, .04));
+                Step = EStep::Full;
+                break;
+            case EStep::Full:
+                if (!M.Ore.Full()) break;
+                Test.TestTrue(TEXT("Buffer fills on fourth cycle"),
+                    FMath::IsNearlyEqual(M.Time-M.StationAt,M.Ore.Cycle*M.Ore.Capacity,.04));
+                Test.AddInfo(FString::Printf(TEXT("Buffer full at %.2f s"),M.Time));
+                Shot(TEXT("OreFull"));
+                Step = EStep::Collect;
+                break;
+            case EStep::Collect:
+                if (M.Time < M.StationAt + M.Ore.Cycle*M.Ore.Capacity + .75) break;
+                Test.TestTrue(TEXT("Full buffer suspends drill"), M.Ore.Full() && M.Ore.Elapsed == 0.);
+                Press(EKeys::E);
+                Step = EStep::Depart;
+                break;
+            case EStep::Depart:
+                if (M.Ore.Elapsed < .8) break;
+                Test.TestTrue(TEXT("Drill restarts after pickup"), M.Ore.Stored == 2 && M.Ore.Carried == 2);
+                Shot(TEXT("OreLoaded"));
+                Key(EKeys::A,true);
+                Key(EKeys::S,true);
+                Step = EStep::Bridge;
+                break;
+            case EStep::Bridge:
+                if (P.Y < 2180) break;
+                Test.TestTrue(TEXT("Refill without pilot"), M.Ore.Full() && !Trial->AtStorage(Pilot) && !Pilot->AtDepot());
+                Press(EKeys::E);
+                Key(EKeys::S,false);
+                Key(EKeys::W,true);
+                Step = EStep::Back;
+                break;
+            case EStep::Back:
+                if (P.X > 760) break;
+                Key(EKeys::A,false);
+                Key(EKeys::W,false);
+                Test.TestTrue(TEXT("No delivery in transit"), !M.Ore.Delivered && M.Ore.Carried == 2 && Pilot->AtDepot());
+                Press(EKeys::E);
+                Step = EStep::Deliver;
+                break;
+            case EStep::Deliver:
+                Test.TestTrue(TEXT("Depot receives both crates"), M.Ore.Delivered == 2 && !M.Ore.Carried);
+                Test.AddInfo(FString::Printf(TEXT("Delivery at %.2f s"),M.Time));
+                Shot(TEXT("OreDelivered"));
+                Press(EKeys::E);
                 Step = EStep::Outcome;
                 break;
             case EStep::Outcome:
                 if (Trial->IsRunning()) break;
                 Test.TestTrue(TEXT("A+B holds during expedition"), Trial->GetPhase() == ERampPhase::Victory &&
-                    Trial->GetResult().IsSet() && Trial->GetResult()->Mission.StationAt > 0.);
+                    Trial->GetResult().IsSet() && Trial->GetResult()->Mission.StationAt > 0. &&
+                    Trial->GetResult()->Mission.Ore.Delivered == 2 && M.Ore.Full());
                 Test.AddInfo(FString::Printf(TEXT("Outpost: survey %.2f s, station %.2f s, wave %.2f s"),M.SampleAt,M.StationAt,M.Time));
                 Shot(TEXT("OutpostResult"));
+                Step = EStep::Restart;
+                break;
+            case EStep::Restart:
                 Press(EKeys::R);
                 Step = EStep::Reset;
                 break;
             case EStep::Reset:
                 Test.TestTrue(TEXT("Restart restores kit and removes station"), M.bOutpost && !M.HasSample() &&
                     !M.BuildStartedAt && !Station->IsOnline() && M.OutpostSite == 0);
+                Test.TestTrue(TEXT("New stocks empty, previous result preserved"), !M.Ore.Delivered &&
+                    !M.Ore.Carried && !M.Ore.Stored && !M.Ore.Elapsed && Trial->GetPreviousResult().IsSet() &&
+                    Trial->GetPreviousResult()->Mission.Ore.Delivered == 2);
                 Press(EKeys::SpaceBar);
                 Test.TestTrue(TEXT("Return to plateau"), Pilot->TeleportTo(Trial->GetScanCenter()+FVector(0,395,185),{}));
                 Step = EStep::Second;
@@ -172,7 +232,8 @@ namespace
                 break;
             case EStep::Wait:
                 if (M.Time-M.BuildStartedAt < 5.3) break;
-                Test.TestTrue(TEXT("Pilot prevents activation"), !Station->Clear(0) && !M.ObjectiveDone() && !Station->IsOnline());
+                Test.TestTrue(TEXT("Pilot prevents activation"), !Station->Clear(0) && !M.ObjectiveDone() &&
+                    !Station->IsOnline() && !M.Ore.Elapsed);
                 Test.TestTrue(TEXT("Vacate"), Pilot->ReturnToStart());
                 Step = EStep::Release;
                 break;
@@ -202,6 +263,34 @@ namespace
         EStep Step = EStep::Setup;
         double Start = 0., BuildStart = 0.;
     };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOreRulesTest, "Nachtschicht.Outpost.Production",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FOreRulesTest::RunTest(const FString& Parameters)
+{
+    FOreProduction Ore;
+    Ore.Advance(3.5);
+    Ore.Load();
+    TestTrue(TEXT("Partial pickup preserves cycle"), Ore.Carried == 1 && !Ore.Stored && Ore.Elapsed == .5);
+    Ore.Advance(6.);
+    Ore.Load();
+    Ore.Load();
+    TestTrue(TEXT("No overloading"), Ore.Carried == 2 && Ore.Stored == 1);
+    Ore.Unload();
+    Ore.Unload();
+    TestTrue(TEXT("No double delivery"), Ore.Delivered == 2 && !Ore.Carried);
+    Ore.Advance(60.);
+    Ore.Advance(60.);
+    TestTrue(TEXT("Large time steps respect cap"), Ore.Full() && Ore.Elapsed == 0.);
+    Ore.Load();
+    Ore.Advance(Ore.Cycle-.01);
+    TestEqual(TEXT("No banked time"), Ore.Stored,2);
+    Ore.Advance(.01);
+    TestEqual(TEXT("Resume after a complete cycle"), Ore.Stored,3);
+    TestEqual(TEXT("All seven units accounted for"), Ore.Stored+Ore.Carried+Ore.Delivered,7);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOutpostFieldTest, "Nachtschicht.Outpost.Field",

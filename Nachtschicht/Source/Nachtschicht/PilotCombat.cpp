@@ -17,7 +17,7 @@ namespace
     constexpr float LeapRange = 2700.f;
     constexpr float LeapGravity = 2.8f;
     constexpr float CannonRange = 2200.f;
-    constexpr float BarrelLength = 183.f;
+    constexpr float PilotBarrelLength = 183.f;
     constexpr float KickTime = .12f;
 }
 
@@ -216,7 +216,7 @@ void ANachtschichtPilot::UpdateBarrel()
     Aim.bFar = Aim.Distance > CannonRange;
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(PilotShot), false, this);
     // Test the whole barrel as well as the shot. A protruding muzzle cannot bypass cover.
-    Aim.bBlocked = Aim.Distance < BarrelLength + 5. ||
+    Aim.bBlocked = Aim.Distance < PilotBarrelLength + 5. ||
         GetWorld()->LineTraceTestByChannel(GetActorLocation(), Pivot, ECC_Visibility, Query) ||
         GetWorld()->LineTraceTestByChannel(Pivot, Aim.Point - Offset.GetSafeNormal()*2., ECC_Visibility, Query);
 }
@@ -250,7 +250,7 @@ void ANachtschichtPilot::StepCannon(float Seconds)
 
 void ANachtschichtPilot::FireRound()
 {
-    const FVector Muzzle = Cannon->GetComponentLocation() + Cannon->GetForwardVector() * BarrelLength;
+    const FVector Muzzle = Cannon->GetComponentLocation() + Cannon->GetForwardVector() * PilotBarrelLength;
     const FVector Beam = Aim.Point - Muzzle;
     Tracer->SetWorldLocationAndRotation(Muzzle + Beam*.5, Beam.Rotation());
     Tracer->SetWorldScale3D(FVector(Beam.Size(), 7, 7)/100.);
