@@ -93,11 +93,11 @@ namespace
                 Press(EKeys::LeftMouseButton);
                 break;
             case 3:
-                if (Trial->GetWall().IsSet() || Trial->GetOrder().IsSet()) return Fail(TEXT("invalid click built a wall"));
+                if (!Trial->GetWalls().IsEmpty() || Trial->GetOrder().IsSet()) return Fail(TEXT("invalid click built a wall"));
                 Aim({-495,-2710,0});
                 break;
             case 4:
-                if (!Trial->CanBuild() || Ghost->Cell != FIntVector(-5,-27,0) || !Ghost->bDetour)
+                if (!Trial->CanBuild() || Ghost->Cell != FIntVector(-5,-27,0) || !Ghost->Crossings[0].Blocks())
                     return Fail(TEXT("expected east preview"));
                 Test.TestTrue(TEXT("Preview leaves direct route open"), !Trial->UsesDetour() && !Blocked(ECC_Pawn));
                 Test.TestTrue(TEXT("No ghost cover"), !Blocked(ECC_Visibility));
@@ -160,26 +160,37 @@ namespace
                 Press(EKeys::M);
                 break;
             case 11:
-                Aim({-900,-2600,0});
-                Press(EKeys::Q);
+                Aim({-500,-2700,130});
                 break;
             case 12:
-                if (!Trial->CanBuild() || !Ghost->bAlong || Ghost->bDetour) return Fail(TEXT("side placement"));
-                Press(EKeys::LeftMouseButton);
+                Press(EKeys::RightMouseButton);
                 break;
             case 13:
-                if (Trial->GetOrder().IsSet()) return false;
-                if (!Trial->GetWall().IsSet() || Trial->UsesDetour() || Blocked(ECC_Pawn)) return Fail(TEXT("direct route not restored"));
+                if (!Trial->GetWalls().IsEmpty() || Blocked(ECC_Pawn)) return Fail(TEXT("remove detour"));
                 Press(EKeys::M);
                 break;
             case 14:
-                Press(EKeys::RightMouseButton);
+                Aim({-900,-2600,0});
+                Press(EKeys::Q);
                 break;
             case 15:
-                if (Trial->GetWall().IsSet() || Trial->IsPlanningWall()) return Fail(TEXT("remove wall"));
-                Press(EKeys::SpaceBar);
+                if (!Trial->CanBuild() || !Ghost->bAlong || Ghost->Crossings[0].Blocks()) return Fail(TEXT("side placement"));
+                Press(EKeys::LeftMouseButton);
                 break;
             case 16:
+                if (Trial->GetOrder().IsSet()) return false;
+                if (Trial->GetWalls().IsEmpty() || Trial->UsesDetour() || Blocked(ECC_Pawn)) return Fail(TEXT("direct route not restored"));
+                Press(EKeys::M);
+                break;
+            case 17:
+                Aim({-900,-2600,130});
+                Press(EKeys::RightMouseButton);
+                break;
+            case 18:
+                if (!Trial->GetWalls().IsEmpty() || Trial->IsPlanningWall()) return Fail(TEXT("remove wall"));
+                Press(EKeys::SpaceBar);
+                break;
+            case 19:
                 if (Phase != ERampPhase::BiteGate) return false;
                 Test.TestTrue(TEXT("Predicted delay matches arrival"), Trial->GetDetourSeconds() > 0.f &&
                     FMath::Abs(EastTime-Mission.Time-Trial->GetDetourSeconds()) < .06);
@@ -187,7 +198,8 @@ namespace
                     Mission.Time,EastTime,Trial->GetDetourSeconds()));
                 Press(EKeys::R);
                 break;
-            case 17:
+            case 20:
+                Pilot->TestAimPoint.Reset();
                 if (Phase != ERampPhase::Ready) return false;
                 Trial->ToggleSite(0);
                 Trial->ToggleSite(2);
@@ -281,7 +293,7 @@ namespace
                 break;
             case 4:
             case 7:
-                if (Job.IsSet() || Trial->GetWall().IsSet() || Trial->GetLaunched()) return Fail(TEXT("stale job"));
+                if (Job.IsSet() || !Trial->GetWalls().IsEmpty() || Trial->GetLaunched()) return Fail(TEXT("stale job"));
                 Pilot->TestAimPoint = FVector(-500,-2700,0);
                 Press(EKeys::M);
                 break;
@@ -333,12 +345,14 @@ namespace
                 break;
             case 14:
                 if (!Trial->UsesDetour() || M.Direct || M.East || Job.IsSet()) return Fail(TEXT("reset after completion"));
+                Pilot->TestAimPoint = FVector(-500,-2700,130);
                 Press(EKeys::M);
                 break;
             case 15:
                 Press(EKeys::RightMouseButton);
                 break;
             case 16:
+                Pilot->TestAimPoint.Reset();
                 Trial->ToggleSite(0);
                 Trial->ToggleSite(2);
                 if (!Trial->IsDefenseEnabled()) Press(EKeys::T);

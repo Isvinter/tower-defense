@@ -97,7 +97,8 @@ namespace
             }
             if (Step == 10)
             {
-                Test.TestFalse(TEXT("Restored valley"), Trial->GetWall().IsSet());
+                Pilot->TestAimPoint.Reset();
+                Test.TestTrue(TEXT("Restored valley"), Trial->GetWalls().IsEmpty());
                 return true;
             }
             if (Step == 0)
@@ -224,6 +225,7 @@ namespace
                 Trial->ToggleSite(B);
                 if (bWall)
                 {
+                    Pilot->TestAimPoint = FVector(-500,-2700,130);
                     Press(EKeys::M);
                     Step = 9;
                     return false;

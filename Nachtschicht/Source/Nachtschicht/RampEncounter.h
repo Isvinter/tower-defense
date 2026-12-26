@@ -7,7 +7,6 @@
 class AAlienRunner;
 class AAutocannon;
 class AConstructionDrone;
-class UBoxComponent;
 class UPointLightComponent;
 class USplineComponent;
 class UStaticMeshComponent;
@@ -58,6 +57,7 @@ struct FRampMission
     int32 AtCore = 0;
     int32 Direct = 0;
     int32 East = 0;
+    int32 Breaches = 0;
     bool HasSample() const { return Scan >= Duration; }
     void Advance(double Seconds, bool bInRange);
     ERampPhase Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const;
@@ -77,15 +77,42 @@ struct FRampResult
     bool bDetour = false;
 };
 
+struct FWallCrossing
+{
+    float Stop = 0.f;
+    float Exit = 0.f;
+    FVector Impact = FVector::ZeroVector;
+    bool Blocks() const { return Exit > 0.f; }
+};
+
 // Local grid indices in metres. Z identifies the terrace (valley = 0).
 struct FWallPlan
 {
     FIntVector Cell = FIntVector::ZeroValue;
     bool bAlong = false;
-    bool bDetour = false;
+    FWallCrossing Crossings[2]; // direct, east
 
     FVector Center() const { return FVector(Cell.X*100., Cell.Y*100., 130.); }
     FVector Extent() const { return bAlong ? FVector(50,350,130) : FVector(350,50,130); }
+};
+
+USTRUCT()
+struct FWallSegment
+{
+    GENERATED_BODY()
+
+    FWallPlan Plan;
+    UPROPERTY()
+    FRampTarget Target;
+};
+
+struct FWallRoute
+{
+    bool bEast = false;
+    int32 First = INDEX_NONE;
+    FVector Impact = FVector::ZeroVector;
+    float BiteSeconds = 0.f;
+    bool Blocked() const { return First != INDEX_NONE; }
 };
 
 struct FWallOrder
@@ -94,7 +121,6 @@ struct FWallOrder
     static constexpr double Print = 3.7;
     FWallPlan Plan;
     double Elapsed = 0.;
-    float Clearance = 0.f;
     bool bWaitingForRunner = false;
     float Progress() const { return FMath::Clamp((Elapsed-Travel)/Print, 0., 1.); }
 };
@@ -150,9 +176,14 @@ public:
     const FRampSample& GetCheckpoint(int32 Index) const { return Coverage[Checkpoints[Index]]; }
     const FString& GetPlanHint() const { return PlanHint; }
     const USplineComponent& GetPath(bool bDetour) const;
-    bool UsesDetour() const { return BuiltWall.IsSet() && BuiltWall->bDetour; }
+    static constexpr int32 WallBudget = 4;
+    bool UsesDetour() const { return ActiveRoute.bEast; }
+    const FWallRoute& GetWallRoute() const { return ActiveRoute; }
+    FWallRoute PredictRoute(const FWallPlan* Extra = nullptr) const;
+    const TArray<FWallSegment>& GetWalls() const { return Walls; }
+    int32 GetHoveredWall() const { return HoveredWall; }
+    int32 GetAttackedWall() const;
     bool IsPlanningWall() const { return bWallMode; }
-    const TOptional<FWallPlan>& GetWall() const { return BuiltWall; }
     const TOptional<FWallOrder>& GetOrder() const { return Order; }
     const TOptional<FWallPlan>& GetPreview() const { return Preview; }
     const TArray<FVector>& GetBuildGrid() const { return Grid; }
@@ -176,7 +207,8 @@ private:
     void AdvanceOrder(float Seconds);
     void CancelOrder();
     void UpdateDrone(float Seconds);
-    void CreateWall();
+    int32 NextWall(const FRampRunner& Runner) const;
+    bool HasLaunchSpace() const;
     void ToggleWallMode();
     void CloseWallMode();
     void RotateWall();
@@ -187,7 +219,7 @@ private:
     bool FreeCell(const FWallPlan& Plan) const;
     const USplineComponent& Path() const { return GetPath(UsesDetour()); }
     void OpenPlan();
-    void Strike(FRampTarget& Target, FRampRunner& Runner);
+    void Strike(FRampTarget& Target, FRampRunner& Runner, const FVector& Impact);
     void PrepareWave();
     void LaunchRunner();
     void StepWave(float Seconds);
@@ -203,10 +235,10 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Encounter")
     TObjectPtr<USplineComponent> Bypass;
 
-    UPROPERTY(VisibleAnywhere, Category="Encounter")
-    TObjectPtr<UBoxComponent> Wall;
-
-    TOptional<FWallPlan> BuiltWall;
+    UPROPERTY(Transient)
+    TArray<FWallSegment> Walls;
+    FWallRoute ActiveRoute;
+    int32 HoveredWall = INDEX_NONE;
     TOptional<FWallOrder> Order;
     UPROPERTY(Transient)
     TObjectPtr<AConstructionDrone> Drone;

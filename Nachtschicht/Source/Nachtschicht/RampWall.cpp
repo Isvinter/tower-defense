@@ -3,81 +3,93 @@
 #include "AlienRunner.h"
 #include "ConstructionDrone.h"
 #include "NachtschichtPilot.h"
-#include "Components/BoxComponent.h"
+#include "ValleyWall.h"
 #include "Components/SplineComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Materials/MaterialInterface.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-    // Both approaches are linear between the designer's waypoints. Expand the
-    // footprint by the runner's half-width so a grazing route is not traversable.
-    float ExitDistance(const USplineComponent& Path, const FWallPlan& Plan)
+    // One forward and one reverse intersection give the bite point and the
+    // clearance for a late build, even across a bend in a linear spline.
+    FWallCrossing Crossing(const USplineComponent& Path, const FWallPlan& Plan)
     {
         const FVector Margin = Plan.Extent() + FVector(120,120,0);
         const FBox Bounds(Plan.Center()-Margin, Plan.Center()+Margin);
-        // Trace backwards to find the last point a runner must pass before closing.
-        for (int32 I = Path.GetNumberOfSplinePoints()-1; I > 0; --I)
+        const FBox Armour(Plan.Center()-Plan.Extent(), Plan.Center()+Plan.Extent());
+        FWallCrossing Result;
+        for (int32 I=1; I<Path.GetNumberOfSplinePoints(); ++I)
         {
             const FVector A = Path.GetLocationAtSplinePoint(I-1, ESplineCoordinateSpace::Local);
             const FVector B = Path.GetLocationAtSplinePoint(I, ESplineCoordinateSpace::Local);
+            const float Length = FVector::Distance(A,B);
             FVector Hit, Normal;
             float Time;
+            if (!Result.Blocks() && FMath::LineExtentBoxIntersection(Bounds,A,B,FVector::ZeroVector,Hit,Normal,Time))
+            {
+                Result.Stop = FMath::Max(0.f, Path.GetDistanceAlongSplineAtSplinePoint(I-1) + Time*Length - 80.f);
+                Result.Impact = Armour.GetClosestPointTo(Hit + FVector(0,0,120));
+            }
             if (FMath::LineExtentBoxIntersection(Bounds,B,A,FVector::ZeroVector,Hit,Normal,Time))
-                return Path.GetDistanceAlongSplineAtSplinePoint(I) - Time * FVector::Distance(A,B);
+                Result.Exit = Path.GetDistanceAlongSplineAtSplinePoint(I) - Time*Length + 80.f;
         }
-        return 0.f;
+        return Result;
     }
 }
 
-void ARampEncounter::CreateWall()
+FWallRoute ARampEncounter::PredictRoute(const FWallPlan* Extra) const
 {
-    Wall = CreateDefaultSubobject<UBoxComponent>(TEXT("ValleyWall"));
-    Wall->SetupAttachment(Route);
-    Wall->InitBoxExtent(FWallPlan().Extent());
-    Wall->SetCollisionProfileName(TEXT("BlockAllDynamic"));
-    Wall->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
-    Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Wall->SetGenerateOverlapEvents(false);
-
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> Box(TEXT("/Engine/BasicShapes/Cube"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Steel(TEXT("/Game/Blockout/MI_Slate"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Armor(TEXT("/Game/Blockout/MI_Chalk"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stripe(TEXT("/Game/Blockout/MI_Amber"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lamp(TEXT("/Game/Blockout/MI_Ice"));
-    auto Plate = [&](FString Id, FVector Center, FVector Size, UMaterialInterface* Material)
+    auto Evaluate = [&](bool bEast)
     {
-        auto* Mesh = CreateDefaultSubobject<UStaticMeshComponent>(*Id);
-        Mesh->SetupAttachment(Wall);
-        Mesh->SetStaticMesh(Box.Object);
-        Mesh->SetMaterial(0, Material);
-        Mesh->SetRelativeLocation(Center);
-        Mesh->SetRelativeScale3D(Size/100.);
-        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Mesh->SetGenerateOverlapEvents(false);
-        Mesh->SetCanEverAffectNavigation(false);
-        Mesh->SetVisibility(false);
+        FWallRoute Choice;
+        Choice.bEast = bEast;
+        float FirstStop = TNumericLimits<float>::Max();
+        auto Include = [&](const FWallPlan& Plan, int32 Index, int32 Health)
+        {
+            const auto& Hit = Plan.Crossings[bEast];
+            if (!Health || !Hit.Blocks()) return;
+            Choice.BiteSeconds += FMath::DivideAndRoundUp(Health, BiteDamage) * BiteInterval;
+            if (Hit.Stop >= FirstStop) return;
+            FirstStop = Hit.Stop;
+            Choice.First = Index;
+            Choice.Impact = Hit.Impact;
+        };
+        for (int32 I=0; I<Walls.Num(); ++I) Include(Walls[I].Plan,I,Walls[I].Target.Health);
+        if (Extra) Include(*Extra,Walls.Num(),FRampTarget().MaxHealth);
+        return Choice;
     };
-    Plate(TEXT("WallBase"), {0,0,-106}, {700,100,48}, Steel.Object);
-    Plate(TEXT("WallFrame"), {0,0,0}, {680,60,224}, Steel.Object);
-    for (int32 I = 0; I < 5; ++I)
+    const auto Direct = Evaluate(false);
+    if (!Direct.Blocked()) return Direct;
+    const auto East = Evaluate(true);
+    if (!East.Blocked() || East.BiteSeconds + GetDetourSeconds() < Direct.BiteSeconds) return East;
+    return Direct;
+}
+
+int32 ARampEncounter::NextWall(const FRampRunner& Runner) const
+{
+    int32 First = INDEX_NONE;
+    float Stop = TNumericLimits<float>::Max();
+    for (int32 I=0; I<Walls.Num(); ++I)
     {
-        const double X = (I-2)*128.;
-        const FString Id = FString::FromInt(I);
-        Plate(TEXT("WallPanel")+Id, {X,0,10}, {118,82,179}, Armor.Object);
-        Plate(TEXT("WallBand")+Id, {X,0,64}, {119,86,24}, Stripe.Object);
+        const auto& Hit = Walls[I].Plan.Crossings[Runner.bDetour];
+        if (!Walls[I].Target.Health || !Hit.Blocks() || Hit.Stop < Runner.Distance || Hit.Stop >= Stop) continue;
+        Stop = Hit.Stop;
+        First = I;
     }
-    Plate(TEXT("WallCap"), {0,0,114}, {700,90,32}, Steel.Object);
-    for (int32 Side : {-1,1})
+    return First;
+}
+
+int32 ARampEncounter::GetAttackedWall() const
+{
+    for (int32 I=0; I<Launched; ++I)
     {
-        const FString Id = FString::FromInt(Side);
-        Plate(TEXT("WallPost")+Id, {Side*324.,0,0}, {52,100,260}, Steel.Object);
-        Plate(TEXT("WallLamp")+Id, {Side*324.,0,110}, {44,98,40}, Lamp.Object);
+        const auto& Runner = Runners[I];
+        if (!Runner.Actor->IsAlive()) continue;
+        const int32 Index = NextWall(Runner);
+        if (Index != INDEX_NONE && Runner.Distance >= Walls[Index].Plan.Crossings[Runner.bDetour].Stop)
+            return Index;
     }
+    return INDEX_NONE;
 }
 
 const USplineComponent& ARampEncounter::GetPath(bool bDetour) const
@@ -96,12 +108,12 @@ bool ARampEncounter::FreeCell(const FWallPlan& Plan) const
     // The full footprint must fit on the flat valley floor, away from C and the spawn.
     if (Plan.Cell.Z != 0 || P.X-E.X < -1250 || P.X+E.X > 1850 ||
         P.Y-E.Y < -3450 || P.Y+E.Y > -1850 || (P.X-E.X < -750 && P.Y+E.Y > -1950)) return false;
+    if (Walls.Num() >= WallBudget) return false;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ValleyWall), false);
-    Query.AddIgnoredComponent(Wall.Get());
     const FTransform T = GetActorTransform();
-    // Leave room for flush floor markings. Rock, other structures and the pilot block placement.
+    // Inset the query by 1 cm so flush neighbours fit. Clear the painted floor by 4 cm.
     return !GetWorld()->OverlapBlockingTestByChannel(T.TransformPosition(P+FVector(0,0,4)),
-        T.GetRotation(), ECC_Pawn, FCollisionShape::MakeBox(E-FVector(0,0,4)), Query);
+        T.GetRotation(), ECC_Pawn, FCollisionShape::MakeBox(E-FVector(1,1,4)), Query);
 }
 
 void ARampEncounter::RebuildGrid()
@@ -125,7 +137,7 @@ void ARampEncounter::ToggleWallMode()
     PlanHint.Reset();
     bWallMode = true;
     if (Order.IsSet()) return;
-    bAlong = BuiltWall.IsSet() && BuiltWall->bAlong;
+    bAlong = false;
     RebuildGrid();
     UpdatePreview();
 }
@@ -133,6 +145,7 @@ void ARampEncounter::ToggleWallMode()
 void ARampEncounter::CloseWallMode()
 {
     bWallMode = bValidCell = false;
+    HoveredWall = INDEX_NONE;
     Preview.Reset();
     Grid.Reset();
 }
@@ -147,6 +160,7 @@ void ARampEncounter::RotateWall()
 
 void ARampEncounter::UpdatePreview()
 {
+    HoveredWall = INDEX_NONE;
     Preview.Reset();
     bValidCell = false;
     auto* PC = GetWorld()->GetFirstPlayerController();
@@ -165,7 +179,13 @@ void ARampEncounter::UpdatePreview()
 #endif
     if (!PC->DeprojectMousePositionToWorld(Origin,Ray)) return;
 
-    // Project onto the terrace, not the top of the old wall when replacing it.
+    // Pick the visible armour for removal, but always snap new plans to the floor.
+    FHitResult Pick;
+    if (GetWorld()->LineTraceSingleByChannel(Pick,Origin,Origin+Ray*100000.,ECC_Visibility))
+        HoveredWall = Walls.IndexOfByPredicate([&](const FWallSegment& Wall)
+        {
+            return Wall.Target.Sections.Contains(Pick.GetActor());
+        });
     if (Ray.Z >= -UE_SMALL_NUMBER) return;
     const FVector Hit = Origin + Ray*((GetActorLocation().Z-Origin.Z)/Ray.Z);
     const FVector Local = GetActorTransform().InverseTransformPosition(Hit);
@@ -173,8 +193,9 @@ void ARampEncounter::UpdatePreview()
     FWallPlan& Plan = Preview.Emplace();
     Plan.Cell = FIntVector(FMath::RoundToInt(Local.X/100.), FMath::RoundToInt(Local.Y/100.), 0);
     Plan.bAlong = bAlong;
-    Plan.bDetour = ExitDistance(*Route, Plan) > 0.f;
-    bValidCell = FreeCell(Plan) && (!Plan.bDetour || ExitDistance(*Bypass, Plan) == 0.f);
+    Plan.Crossings[0] = Crossing(*Route,Plan);
+    Plan.Crossings[1] = Crossing(*Bypass,Plan);
+    bValidCell = FreeCell(Plan);
 }
 
 void ARampEncounter::PlaceWall()
@@ -186,25 +207,23 @@ void ARampEncounter::PlaceWall()
     if (!Drone) return;
     FWallOrder& Job = Order.Emplace();
     Job.Plan = Preview.GetValue();
-    // The path check accounts for width. Leave another 80 cm for the longer abdomen.
-    Job.Clearance = ExitDistance(*Route, Job.Plan) + 80.f;
     Drone->Dispatch(GetActorTransform(), Job.Plan);
-    BuiltWall.Reset();
-    Wall->SetVisibility(false, true);
-    Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     CloseWallMode();
-    RefreshCoverage();
 }
 
 void ARampEncounter::RemoveWall()
 {
     if (!bWallMode || Phase != ERampPhase::Ready) return;
-    CancelOrder();
-    BuiltWall.Reset();
-    Wall->SetVisibility(false, true);
-    Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    if (Order.IsSet()) CancelOrder();
+    else
+    {
+        UpdatePreview();
+        if (!Walls.IsValidIndex(HoveredWall)) return;
+        for (AActor* Section : Walls[HoveredWall].Target.Sections) Section->Destroy();
+        Walls.RemoveAt(HoveredWall);
+        RefreshCoverage();
+    }
     CloseWallMode();
-    RefreshCoverage();
 }
 
 void ARampEncounter::CancelOrder()
@@ -222,20 +241,24 @@ void ARampEncounter::AdvanceOrder(float Seconds)
 
     Job.bWaitingForRunner = false;
     if (!FreeCell(Job.Plan)) return;
-    for (int32 I = 0; I < Launched && Job.Plan.bDetour; ++I)
+    for (int32 I = 0; I < Launched; ++I)
     {
         const auto& R = Runners[I];
-        if (R.Actor->IsAlive() && !R.bDetour && R.Distance <= Job.Clearance)
+        const auto& Hit = Job.Plan.Crossings[R.bDetour];
+        if (R.Actor->IsAlive() && Hit.Blocks() && R.Distance <= Hit.Exit)
         {
             Job.bWaitingForRunner = true;
             return;
         }
     }
 
-    BuiltWall = Job.Plan;
-    Wall->SetRelativeLocationAndRotation(Job.Plan.Center(), FRotator(0,Job.Plan.bAlong ? 90 : 0,0));
-    Wall->SetVisibility(true, true);
-    Wall->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    const FTransform Local(FRotator(0,Job.Plan.bAlong ? 90 : 0,0),Job.Plan.Center());
+    auto* Body = GetWorld()->SpawnActor<AValleyWall>(AValleyWall::StaticClass(),Local * GetActorTransform());
+    if (!Body) return;
+    auto& Wall = Walls.AddDefaulted_GetRef();
+    Wall.Plan = Job.Plan;
+    Wall.Target.Sections.Add(Body);
+    Wall.Target.Restore();
     Drone->Finish();
     Order.Reset();
     CloseWallMode();

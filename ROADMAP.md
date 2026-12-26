@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 26. Dezember 2026** · Die Baudrohne kann den Direktweg während einer Welle schließen. [Bauzeit und Wegwahl](TDD.md#baudrohne) · [Wege und Ergebnisse](TDD.md#mauerbau) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
+**Stand vom 26. Dezember 2026** · Beide Wege lassen sich sperren. Die Läufer greifen die erste Mauer auf dem schneller zu öffnenden Weg an. [Durchbruch und Zeiten](TDD.md#blockade) · [Bauzeit und Wegwahl](TDD.md#baudrohne) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
 
-**Spieltest · 2b Bauauftrag und Baudrohne**
+**Spieltest · 2c Blockade und Durchbruch**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-2c/Linux/Nachtschicht.sh
+```
+
+1. **1** und **3** für A+C wählen. Mit **T** die Türme ausschalten, damit du den Durchbruch beobachten kannst.
+2. **M** öffnet die Bauplanung. Per **Linksklick** ein Segment quer bei **X −5, Y −27** platzieren. Die Drohne braucht 5,5 Sekunden. Nach dem blauen Lichtimpuls mit **M** erneut öffnen und das zweite Segment bei **X 15, Y −27** bauen. Beide Male die voreingestellte Ausrichtung beibehalten.
+3. Das rote Kreuz in der Vorschau zeigt den erwarteten ersten Angriffspunkt. Nach dem zweiten Lichtimpuls mit **Leertaste** starten. Die Läufer reißen die erste Mauer auf dem Direktweg ein. In der Übersicht sieht man die Trefferpunkte und die nachrückenden Läufer. **F** folgt dem vordersten Läufer.
+4. Mit **R** zurücksetzen und bei **X −5, Y −32** eine zweite Linie auf dem Direktweg ergänzen. Jetzt lohnt sich der Ostweg trotz Umweg. Noch einmal zurücksetzen und auch den Osten bei **X 15, Y −32** verstärken. Auf dem Direktweg fallen nun zuerst Segment 3 und dann Segment 1.
+5. Mit **R** und **T** den Versuch mit aktiven Türmen wiederholen. Welcher Aufbau hält die Läufer am längsten im gemeinsamen Schussfeld?
+
+**Bedienung.** Die Drohne baut bis zu vier Segmente nacheinander. **Q** dreht die Vorschau. **M** und **Rechtsklick** auf eine Mauer entfernen gezielt dieses Segment. Bei laufendem Auftrag bricht **M** gefolgt von **Rechtsklick** den Auftrag ab. **R** verwirft angefangene Bauten und stellt fertige Segmente für den nächsten Versuch wieder her. Ein früher Start ist weiterhin möglich.
+
+**Früherer Spieltest · 2b Bauauftrag und Baudrohne**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-2b/Linux/Nachtschicht.sh
@@ -16,7 +30,7 @@
 4. Nach Fertigstellung mit **R** zurücksetzen und direkt wieder starten. Jetzt laufen alle von Anfang an nach Osten. **F** folgt dem ersten Läufer.
 5. Für einen Blick auf die Drohne **R**, dann **M** und **Rechtsklick** zum Entfernen. Erneut bauen und vor dem Start 5,5 Sekunden warten. Die Schussfelder wechseln beim Abschluss. Mit **T** die Türme wieder einschalten und A+C mit und ohne Mauer vergleichen.
 
-Im Tal lässt sich vorerst ein einzelnes Segment auf dem Raster platzieren. **M** und **Rechtsklick** brechen einen laufenden Auftrag in der Planung ab. Beim Versetzen fällt die alte Mauer mit dem neuen Auftrag weg. **R** verwirft angefangene Aufträge und behält fertige Mauern. Während des Angriffs arbeitet die Drohne weiter, der Bauplan bleibt gesperrt.
+In Version 2b lässt sich im Tal ein einzelnes Segment auf dem Raster platzieren. **M** und **Rechtsklick** brechen einen laufenden Auftrag in der Planung ab. Beim Versetzen fällt die alte Mauer mit dem neuen Auftrag weg. **R** verwirft angefangene Aufträge und behält fertige Mauern. Während des Angriffs arbeitet die Drohne weiter, der Bauplan bleibt gesperrt.
 
 **Spieltest · 1i Ohne Editor**
 
@@ -80,9 +94,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 2c Blockade und Durchbruch**
+**Nächster Schritt · 2d Brecher und Wiederaufbau**
 
-Mit mehreren Segmenten beide Wege sperren. Die Läufer sollen eine erreichbare Blockade auswählen, eine Bresche schlagen und den geöffneten Weg nutzen.
+Ein Brecher soll eine markierte Mauer gezielt angreifen. Die Baudrohne soll zerstörte Segmente anhand des Bauplans wieder aufbauen. Beim Durchbruch folgt ein erster Lasttest.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -111,7 +125,7 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 |---|---|---|
 | ☑ | 2a · Mauer und Ostweg | Ein gesetztes Segment lenkt den Läufer um die Felsrippe. Vorschau und Laufzeit stimmen überein. |
 | ☑ | 2b · Bauauftrag und Baudrohne | Das Hologramm reserviert Baufläche. Erst das fertige Segment sperrt den Weg. |
-| ☐ | 2c · Blockade und Durchbruch | Mehrere Segmente können beide Wege sperren. Der Gegner greift eine erreichbare Blockade an und nutzt die Bresche. |
+| ☑ | 2c · Blockade und Durchbruch | Mehrere Segmente können beide Wege sperren. Der Gegner greift eine erreichbare Blockade an und nutzt die Bresche. |
 | ☐ | 2d · Brecher und Wiederaufbau | Ein Brecher greift eine markierte Mauer an. Die Baudrohne stellt zerstörte Segmente aus dem Bauplan wieder her. Einen ersten Lasttest beim Durchbruch protokollieren. |
 
 ## Danach

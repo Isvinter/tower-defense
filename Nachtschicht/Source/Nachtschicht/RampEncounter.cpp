@@ -4,7 +4,6 @@
 #include "Autocannon.h"
 #include "NachtschichtPilot.h"
 #include "Components/InputComponent.h"
-#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -20,6 +19,7 @@
 namespace
 {
     const FKey SiteKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+    constexpr float RunnerSpacing = 405.f;
 
     float GateDistance(const USplineComponent& Path)
     {
@@ -62,7 +62,6 @@ ARampEncounter::ARampEncounter()
     Bypass = CreateDefaultSubobject<USplineComponent>(TEXT("EastPath"));
     Bypass->SetupAttachment(Route);
     Bypass->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    CreateWall();
 
     Flash = CreateDefaultSubobject<UPointLightComponent>(TEXT("Impact"));
     Flash->SetupAttachment(Route);
@@ -193,6 +192,7 @@ void ARampEncounter::RefreshPlan()
 
 void ARampEncounter::RefreshCoverage()
 {
+    ActiveRoute = PredictRoute();
     // Use a landmark on each approach and sample up to the shared gate.
     // Rebuild only when the layout changes. No traces are performed by the HUD.
     const auto& Active = Path();
@@ -253,6 +253,19 @@ void ARampEncounter::LaunchRunner()
     NextLaunch += SpawnInterval;
 }
 
+bool ARampEncounter::HasLaunchSpace() const
+{
+    // Keep launch order even if the last build makes the shorter route preferable.
+    for (int32 I=Launched-1; I>=0; --I)
+    {
+        const auto& R = Runners[I];
+        if (!R.Actor->IsAlive()) continue;
+        const float Remaining = GetPath(R.bDetour).GetSplineLength() - R.Distance;
+        return Path().GetSplineLength() >= Remaining + RunnerSpacing;
+    }
+    return true;
+}
+
 void ARampEncounter::ToggleFocus()
 {
     if (!GetRemaining() || !GetRunner()->IsAlive()) return;
@@ -280,6 +293,7 @@ void ARampEncounter::ResetAttack()
 {
     CloseWallMode();
     CancelOrder();
+    for (auto& Wall : Walls) Wall.Target.Restore();
     if (Result.IsSet())
     {
         PreviousResult = MoveTemp(Result);
@@ -301,14 +315,13 @@ void ARampEncounter::ResetAttack()
     PrepareWave();
 }
 
-void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner)
+void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner, const FVector& Impact)
 {
     Runner.ImpactAge = 0.f;
     Target.ApplyHit(BiteDamage);
     bShattered = Target.Health == 0;
     ImpactAge = 0.f;
-    const FTransform Contact = GetPath(Runner.bDetour).GetTransformAtDistanceAlongSpline(Runner.Distance, ESplineCoordinateSpace::World);
-    Flash->SetWorldLocation(Contact.TransformPositionNoScale(FVector(225, 0, 125)));
+    Flash->SetWorldLocation(Impact);
     for (UStaticMeshComponent* Piece : Fragments) Piece->SetVisibility(true);
 }
 
@@ -399,12 +412,14 @@ void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
     // Queue behind the preceding survivor. Only the front runner can bite.
     while (Seconds > 0.f && Core.Health > 0)
     {
-        const float Stop = Gate.Health ? GateDistance(Approach) : Approach.GetSplineLength();
+        const int32 Blocker = NextWall(Runner);
+        const float Stop = Blocker != INDEX_NONE ? Walls[Blocker].Plan.Crossings[Runner.bDetour].Stop :
+            Gate.Health ? GateDistance(Approach) : Approach.GetSplineLength();
         const float End = FMath::Min(Stop, Limit);
         const float TravelTime = FMath::Max(0.f, End - Runner.Distance) / Speed;
         if (Seconds < TravelTime)
         {
-            Runner.Distance += Speed * Seconds;
+            Runner.Distance = FMath::Min(End, Runner.Distance + Speed * Seconds);
             return;
         }
         Runner.Distance = End;
@@ -418,7 +433,22 @@ void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
         }
         Seconds -= UntilHit;
         Runner.BiteClock = 0.f;
-        Strike(Gate.Health ? Gate : Core, Runner);
+        if (Blocker != INDEX_NONE)
+        {
+            auto& Wall = Walls[Blocker];
+            Strike(Wall.Target,Runner,GetActorTransform().TransformPosition(Wall.Plan.Crossings[Runner.bDetour].Impact));
+            if (!Wall.Target.Health)
+            {
+                ++Mission.Breaches;
+                RefreshCoverage();
+            }
+            else ActiveRoute = PredictRoute();
+        }
+        else
+        {
+            const auto Contact = Approach.GetTransformAtDistanceAlongSpline(Runner.Distance, ESplineCoordinateSpace::World);
+            Strike(Gate.Health ? Gate : Core,Runner,Contact.TransformPositionNoScale(FVector(225,0,125)));
+        }
     }
 }
 
@@ -475,12 +505,10 @@ void ARampEncounter::StepWave(float Seconds)
 
     const int32 Previous = Launched;
     const double Departure = NextLaunch;
-    // Hold only a due departure at the fork while the last direct runner clears the weld.
-    if (Order.IsSet() && Order->bWaitingForRunner)
-        NextLaunch = FMath::Max(NextLaunch, Mission.Time);
-    else if (Launched < Total() && Mission.Time >= NextLaunch - 1.e-6)
+    if (Launched < Total() && Mission.Time >= NextLaunch - 1.e-6)
     {
-        LaunchRunner();
+        if ((Order.IsSet() && Order->bWaitingForRunner) || !HasLaunchSpace()) NextLaunch = Mission.Time;
+        else LaunchRunner();
     }
     float Limit = TNumericLimits<float>::Max();
     float PreviousEnd = 0.f;
@@ -508,7 +536,7 @@ void ARampEncounter::StepWave(float Seconds)
             ++Mission.AtCore;
         }
         R.WalkBlend = FMath::FInterpConstantTo(R.WalkBlend, R.Distance > Old ? 1.f : 0.f, Seconds, 7.f);
-        Limit = FMath::Max(0.f, R.Distance - 405.f);
+        Limit = FMath::Max(0.f, R.Distance - RunnerSpacing);
     }
     UpdatePoses(Seconds);
     if (Pilot && Core.Health) Pilot->StepCannon(Seconds);
@@ -553,7 +581,7 @@ void ARampEncounter::RecordResult(int32 PilotHits)
     Wave.CoreHealth = Core.Health;
     Wave.PilotHits = PilotHits;
     Wave.bDefenseEnabled = bDefenseEnabled;
-    Wave.bWall = BuiltWall.IsSet();
+    Wave.bWall = !Walls.IsEmpty();
     Wave.bDetour = UsesDetour();
     for (int32 Site : Built)
     {
