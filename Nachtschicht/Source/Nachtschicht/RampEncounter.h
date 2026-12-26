@@ -10,6 +10,7 @@ class AAutocannon;
 class AConstructionDrone;
 class AOreOutpost;
 class AOreConveyor;
+class ABaseSmelter;
 class ANachtschichtPilot;
 class UPointLightComponent;
 class USplineComponent;
@@ -330,6 +331,8 @@ private:
     TObjectPtr<AOreOutpost> Outpost;
     UPROPERTY(Transient)
     TObjectPtr<AOreConveyor> Conveyor;
+    UPROPERTY(Transient)
+    TObjectPtr<ABaseSmelter> Smelter;
     FRampMission Mission;
     TOptional<FRampResult> Result;
     TOptional<FRampResult> PreviousResult;

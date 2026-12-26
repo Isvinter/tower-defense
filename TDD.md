@@ -524,6 +524,40 @@ Alle 17 Tests bestanden bei 60 FPS mit NullRHI, die vier Außenpostentests zusä
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 ```
 
+<a id="schmelze"></a>
+
+### Schmelze und Legierungen · Schritt 3d
+
+**Vom Erz zum Barren.** Bei der Auswahl des Baupakets erscheint neben dem Hauptkern eine betriebsbereite Schmelze. Sie verarbeitet Erz aus dem gemeinsamen Basisvorrat. Sobald zwei Erz vorliegen, wandern beide in den Tiegel. Nach drei Sekunden entsteht ein Legierungsbarren. Reicht der Vorrat aus, beginnt sofort die nächste Charge. Rezept und Dauer sind Testwerte für die kurze Rampe.
+
+**Lieferstopp.** Mit **C** bleibt das Förderband stehen. Die Schmelze verarbeitet bereits geliefertes Erz weiter. Bei weniger als zwei freien Einheiten wartet sie nach dem laufenden Guss. Eine Lieferung per **E** kann das fehlende Erz ergänzen. Nach einer Pause beginnt der nächste Guss mit der vollen Produktionszeit.
+
+[FAlloySmelter](Nachtschicht/Source/Nachtschicht/OreProduction.h) zählt verfügbares Erz, Restzeit und fertige Barren. Die Simulation verarbeitet die Zeit bis zur nächsten Bandankunft, bevor sie die neue Kiste gutschreibt. [ABaseSmelter](Nachtschicht/Source/Nachtschicht/BaseSmelter.cpp) leitet Tiegelbewegung, Glut, Metallstrahl und Funken aus dem Fortschritt ab. Die Ablage zeigt bis zu sechs Barren. Das HUD zeigt den gesamten Bestand. Die Siegbedingungen bleiben unverändert. **R** verwirft auch laufende Chargen und erhält die letzte abgeschlossene Bilanz im Vergleich.
+
+```text
+Geliefertes Erz = freies Erz + Erz im Ofen + 2 × fertige Barren
+Gefördertes Erz = Lager + Anzug + unterwegs + geliefertes Erz
+```
+
+**Prüflauf.** Im [Förderbandtest](Nachtschicht/Source/Nachtschicht/Tests/ConveyorTest.cpp) startet der Pilot zur Zeitmessung direkt am Messpunkt. Am Erzfeld läuft das Band durch. Bei der Felsnische hält der Test es während der ersten Fahrt für etwa fünf Sekunden an. Nach Beginn der ersten Charge folgt ein zweiter Halt. Die laufende Charge wird fertig, die nächste beginnt erst nach Wiederanlauf und zwei weiteren Lieferungen. Beim Zurücksetzen ist sie noch im Ofen.
+
+| Simulierte FPS | Erzfeld · Start | Erster Barren | Felsnische mit Pausen · Start | Erster Barren |
+|---:|---:|---:|---:|---:|
+| 30 | 22,97 s | 25,97 s | 30,37 s | 33,37 s |
+| 60 | 22,95 s | 25,95 s | 30,30 s | 33,30 s |
+| 120 | 22,94 s | 25,94 s | 30,32 s | 33,32 s |
+
+Der [Handtransporttest](Nachtschicht/Source/Nachtschicht/Tests/OutpostTest.cpp) läuft den Steg in beide Richtungen. Bei 60 FPS gab der Pilot seine zwei Erz nach 45,25 Sekunden ab. Vor Wellenende bei 49,87 Sekunden lag ein fertiger Barren vor. Der [Regeltest](Nachtschicht/Source/Nachtschicht/Tests/SmelterTest.cpp) kombiniert beide Lieferwege und prüft aufeinanderfolgende Chargen sowie große Zeitschritte.
+
+Alle 18 Tests bestanden bei 60 FPS mit NullRHI, die fünf Außenpostentests zusätzlich bei 30 und 120 FPS. Im gepackten Linux-Spiel mit Vulkan bei 1440 × 810 und 60 FPS bestanden alle fünf Außenpostentests mit denselben Gusszeiten. Der erzwungene Unity-Build in einer frischen Projektkopie war erfolgreich.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3d/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |
