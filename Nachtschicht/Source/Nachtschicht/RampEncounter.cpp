@@ -4,6 +4,7 @@
 #include "Autocannon.h"
 #include "NachtschichtPilot.h"
 #include "Components/InputComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -53,6 +54,10 @@ ARampEncounter::ARampEncounter()
     Route = CreateDefaultSubobject<USplineComponent>(TEXT("RunnerPath"));
     SetRootComponent(Route);
     Route->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Bypass = CreateDefaultSubobject<USplineComponent>(TEXT("EastPath"));
+    Bypass->SetupAttachment(Route);
+    Bypass->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    CreateWall();
 
     Flash = CreateDefaultSubobject<UPointLightComponent>(TEXT("Impact"));
     Flash->SetupAttachment(Route);
@@ -82,15 +87,14 @@ void ARampEncounter::BeginPlay()
     const int32 Count = Route->GetNumberOfSplinePoints();
     TSet<AAutocannon*> Unique;
     for (AAutocannon* Gun : Turrets) if (IsValid(Gun)) Unique.Add(Gun);
-    if (!ensure(Count >= 6 && !Gate.Sections.IsEmpty() && !Core.Sections.IsEmpty()
+    if (!ensure(Count >= 6 && Bypass->GetNumberOfSplinePoints() >= 9
+        && !Gate.Sections.IsEmpty() && !Core.Sections.IsEmpty()
         && Turrets.Num() == SiteCount && Unique.Num() == SiteCount))
     {
         SetActorTickEnabled(false);
         return;
     }
 
-    // The final two spline points mark the striking positions at the gate and core.
-    GateStop = Route->GetDistanceAlongSplineAtSplinePoint(Count - 2);
     for (int32 I = 0; I < WaveSize; ++I)
     {
         Runners.AddDefaulted_GetRef().Actor = GetWorld()->SpawnActor<AAlienRunner>();
@@ -111,6 +115,10 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::B, IE_Pressed, this, &ARampEncounter::ToggleOverview);
         InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurrets);
         InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ARampEncounter::ToggleDrill);
+        InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
+        InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ARampEncounter::RotateWall);
+        InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ARampEncounter::PlaceWall).bConsumeInput = false;
+        InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ARampEncounter::RemoveWall).bConsumeInput = false;
         for (const FKey& Key : SiteKeys)
         {
             InputComponent->BindKey(Key, IE_Pressed, this, &ARampEncounter::ChooseSite);
@@ -175,9 +183,12 @@ void ARampEncounter::RefreshPlan()
         Turrets[I]->SetEnabled(IsBuilt(I) && bDefenseEnabled);
     }
 
-    // Sample both spans separately so the foot of the cliff is an exact sample.
+    // Use a landmark on each approach and sample up to the shared gate.
     // Rebuild only when the layout changes. No traces are performed by the HUD.
-    const float Foot = Route->GetDistanceAlongSplineAtSplinePoint(3);
+    const auto& Active = Path();
+    const int32 Count = Active.GetNumberOfSplinePoints();
+    GateStop = Active.GetDistanceAlongSplineAtSplinePoint(Count - 2);
+    const float Foot = Active.GetDistanceAlongSplineAtSplinePoint(UsesDetour() ? 6 : 3);
     const float Stops[] = { 0.f, Foot, GateStop };
     Coverage.Reset();
     for (int32 I = 0; I < 3; ++I)
@@ -188,7 +199,7 @@ void ARampEncounter::RefreshPlan()
         {
             const float DistanceAlong = FMath::Lerp(From, Stops[I], float(J) / Steps);
             FRampSample& Sample = Coverage.AddDefaulted_GetRef();
-            Sample.Aim = AAlienRunner::AimAlongRoute(*Route, DistanceAlong);
+            Sample.Aim = AAlienRunner::AimAlongRoute(Active, DistanceAlong);
             for (int32 Site = 0; Site < SiteCount; ++Site)
             {
                 if (Turrets[Site]->CheckShot(Sample.Aim) == EFireControl::Firing)
@@ -213,10 +224,12 @@ void ARampEncounter::StartAttack()
     if (Phase != ERampPhase::Ready) return;
     if (Built.Num() != Budget)
     {
+        CloseWallMode();
         OpenPlan();
         PlanHint = TEXT("Zwei Plätze zum Starten wählen");
         return;
     }
+    CloseWallMode();
     Launched = 1;
     Phase = ERampPhase::Approach;
 }
@@ -246,6 +259,7 @@ void ARampEncounter::QuitGame()
 
 void ARampEncounter::ResetAttack()
 {
+    CloseWallMode();
     if (Result.IsSet())
     {
         PreviousResult = MoveTemp(Result);
@@ -273,7 +287,7 @@ void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner)
     Target.ApplyHit(BiteDamage);
     bShattered = Target.Health == 0;
     ImpactAge = 0.f;
-    const FTransform Contact = Route->GetTransformAtDistanceAlongSpline(Runner.Distance, ESplineCoordinateSpace::World);
+    const FTransform Contact = Path().GetTransformAtDistanceAlongSpline(Runner.Distance, ESplineCoordinateSpace::World);
     Flash->SetWorldLocation(Contact.TransformPositionNoScale(FVector(225, 0, 125)));
     for (UStaticMeshComponent* Piece : Fragments) Piece->SetVisibility(true);
 }
@@ -355,7 +369,7 @@ void ARampEncounter::PrepareWave()
         Actor->Restore(bDrill ? 100 : WaveHealth);
         Actor->SetActorHiddenInGame(I != 0);
     }
-    Runners[0].Actor->Pose(*Route, 0, 0, 0, 0, 0);
+    Runners[0].Actor->Pose(Path(), 0, 0, 0, 0, 0);
 }
 
 void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
@@ -363,7 +377,7 @@ void ARampEncounter::MoveRunner(FRampRunner& Runner, float Seconds, float Limit)
     // Queue behind the preceding survivor. Only the front runner can bite.
     while (Seconds > 0.f && Core.Health > 0)
     {
-        const float Stop = Gate.Health ? GateStop : Route->GetSplineLength();
+        const float Stop = Gate.Health ? GateStop : Path().GetSplineLength();
         const float End = FMath::Min(Stop, Limit);
         const float TravelTime = FMath::Max(0.f, End - Runner.Distance) / Speed;
         if (Seconds < TravelTime)
@@ -422,7 +436,7 @@ void ARampEncounter::UpdatePoses(float Seconds)
             R.BiteClock = 0.f;
         }
         R.ImpactAge += Seconds;
-        R.Actor->Pose(*Route, R.Distance, AnimationTime, R.BiteClock / BiteInterval,
+        R.Actor->Pose(Path(), R.Distance, AnimationTime, R.BiteClock / BiteInterval,
             FMath::Max(0.f, 1.f - 2.f * R.ImpactAge), R.WalkBlend);
     }
 }
@@ -441,7 +455,8 @@ void ARampEncounter::StepWave(float Seconds)
     {
         Runners[Launched++].Actor->SetActorHiddenInGame(false);
     }
-    float Limit = Route->GetSplineLength();
+    const float End = Path().GetSplineLength();
+    float Limit = End;
     for (int32 I = 0; I < Launched; ++I)
     {
         FRampRunner& R = Runners[I];
@@ -456,7 +471,7 @@ void ARampEncounter::StepWave(float Seconds)
             Mission.GateBreaker = I + 1;
         }
         // Count each arrival once, even if a turret kills it before its first bite.
-        if (Old < Route->GetSplineLength() && R.Distance >= Route->GetSplineLength())
+        if (Old < End && R.Distance >= End)
         {
             if (!Mission.AtCore) Mission.FirstAtCore = Mission.Time;
             ++Mission.AtCore;
@@ -485,7 +500,7 @@ void ARampEncounter::StepWave(float Seconds)
         const FRampRunner& R = Runners[I];
         if (!R.Actor->IsAlive()) continue;
         Lead = I;
-        if (R.Distance >= (Gate.Health ? GateStop : Route->GetSplineLength()))
+        if (R.Distance >= (Gate.Health ? GateStop : End))
             Combat = Gate.Health ? ERampPhase::BiteGate : ERampPhase::BiteCore;
         break;
     }
@@ -506,6 +521,8 @@ void ARampEncounter::RecordResult(int32 PilotHits)
     Wave.CoreHealth = Core.Health;
     Wave.PilotHits = PilotHits;
     Wave.bDefenseEnabled = bDefenseEnabled;
+    Wave.bWall = BuiltWall.IsSet();
+    Wave.bDetour = UsesDetour();
     for (int32 Site : Built)
     {
         if (!Wave.Sites.IsEmpty()) Wave.Sites += TEXT("+");
@@ -518,6 +535,7 @@ void ARampEncounter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (bOpenPlan && Phase == ERampPhase::Ready) OpenPlan();
+    if (bWallMode) UpdatePreview();
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
         Pilot->UpdateControls(*this, DeltaSeconds);

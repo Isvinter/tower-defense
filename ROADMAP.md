@@ -2,7 +2,21 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 25. Dezember 2026** · Die erste Rampe läuft als eigenständiges Linux-Spiel. [Linux-Paket bauen und prüfen](TDD.md#linux-paket) · [Alle sechs Aufstellungen](TDD.md#vergleich-mit-sechs-aufstellungen) · [Editor und Speicherplanung](TDD.md#linux-check)
+**Stand vom 26. Dezember 2026** · Auf der Rampe kann ein Mauersegment im Tal die Läufer um die Felsrippe lenken. [Wege und Ergebnisse](TDD.md#mauerbau) · [Linux-Paket bauen](TDD.md#linux-paket) · [Editor und Speicherplanung](TDD.md#linux-check)
+
+**Spieltest · 2a Mauer und Ostweg**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-2a/Linux/Nachtschicht.sh
+```
+
+1. **1** und **3** für A+C wählen. **V** wechselt zum Einzeltest, **T** schaltet die Türme aus. So lässt sich der ganze Weg beobachten.
+2. Mit **M** den Mauerbau öffnen. Die Maus zwischen Läufer und Turm C auf **X −5, Y −27** bewegen. Die Vorschau sollte grün sein und den Ostweg in Orange zeigen. **Q** dreht das Segment um 90°. Für den ersten Versuch quer zum Weg bauen.
+3. **Linksklick** setzt die Mauer und zeigt die neuen Schussfelder. Mit der **Leertaste** starten. Der Läufer nimmt den Weg rechts um die Felsrippe. **F** folgt ihm.
+4. **R** behält die Mauer. Nach **M** versetzt ein Linksklick das Segment, ein **Rechtsklick** entfernt es. Erneut **M** schließt die Vorschau ohne Änderung. Während eines Angriffs bleibt der Bauplan gesperrt.
+5. Für den Wellenvergleich nach **R** mit **V** und **T** wieder zur Welle mit aktiven Türmen wechseln. A+C mit und ohne Mauer spielen, dabei jeweils die Probe holen. Was passiert mit A+D an derselben Mauer?
+
+Das Segment wird in der Planung sofort fertig. Der erste Versuch erlaubt eine Mauer im Tal. Die bisherigen Versuche aus Meilenstein 1 lassen sich bei freiem Tal wiederholen.
 
 **Spieltest · 1i Ohne Editor**
 
@@ -66,9 +80,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 2a Befestigung**
+**Nächster Schritt · 2b Bauauftrag und Baudrohne**
 
-Beim Spieltest die Sicht am Tor von A+C und A+D vergleichen. Wenn der Unterschied im Gelände nachvollziehbar ist, einen zweiten Anmarschweg anlegen und mit einem frei gesetzten Mauersegment einen einzelnen Läufer umlenken.
+Die Baustelle auf dem Raster reservieren und eine sichtbare Baudrohne das Segment schichtweise errichten lassen. Bis zur Fertigstellung bleibt der Weg offen. Prüfen, wie sich die Wegwahl ändert, wenn der erste Läufer schon unterwegs ist.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -91,13 +105,19 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 1h · Vergleich | Alle sechs Aufstellungen sind im [Testprotokoll](TDD.md#vergleich-mit-sechs-aufstellungen) erfasst. Drei halten allein, A+C lässt sich mit Eingreifen retten. |
 | ☑ | 1i · Spielbarer Stand | Die Karte startet unter Linux außerhalb des Editors. Ein zweiter Durchgang ist ohne Editor möglich. |
 
-**Entscheidung nach der Rampe.** Lässt sich anhand des Geländes erklären, warum eine andere Stellung besser funktioniert? Wenn ja, beginnt der freie Mauerbau. Andernfalls bekommt die Rampe einen weiteren Durchgang mit veränderten Sichtlinien. Ein spannender, wiederholbarer Kampf auf dieser einen Karte ist bereits ein eigenständig spielbares Zwischenziel.
+## Meilenstein 2 · Befestigung
+
+| Erledigt | Schritt | Woran der Fortschritt sichtbar wird |
+|---|---|---|
+| ☑ | 2a · Mauer und Ostweg | Ein gesetztes Segment lenkt den Läufer um die Felsrippe. Vorschau und Laufzeit stimmen überein. |
+| ☐ | 2b · Bauauftrag und Baudrohne | Das Hologramm reserviert Baufläche. Erst das fertige Segment sperrt den Weg. |
+| ☐ | 2c · Blockade und Durchbruch | Mehrere Segmente können beide Wege sperren. Der Gegner greift eine erreichbare Blockade an und nutzt die Bresche. |
+| ☐ | 2d · Brecher und Wiederaufbau | Ein Brecher greift eine markierte Mauer an. Die Baudrohne stellt zerstörte Segmente aus dem Bauplan wieder her. Einen ersten Lasttest beim Durchbruch protokollieren. |
 
 ## Danach
 
 | Meilenstein | Erster kleiner Schritt | Spielbarer Abschluss |
 |---|---|---|
-| 2 · Befestigung | Ein Mauersegment lenkt einen Läufer auf eine zweite Route. | Baudrohne, Brecher, Zerstörung und Wiederaufbau funktionieren. Einen ersten Lasttest beim Mauerbruch protokollieren. |
 | 3 · Außenposten | Der Pilot vermisst eine Erzquelle und setzt den Stationskern. | Die erste Erzlieferung führt zu automatischem Munitionsnachschub. Laden mitten im Transport erhält alle Bestände. |
 | 4 · Versorgung | Eine beladene Gondel fährt vom Pumpgrund zum Sattel. | Stromleitung und Seilbahn lassen sich getrennt unterbrechen. Akku und Drohnenreserve sichern die Stellung ohne Eingriff. |
 | 5 · Drei Nächte | Im Labor die erste Probe analysieren und eine Technik der Stufe II freischalten. | Eine ruhige Nacht, eine Verteidigung und eine freiwillige Tiefbohrung spielen. Beim ersten Regentest bleiben Ziele und Brennpunkte lesbar. |

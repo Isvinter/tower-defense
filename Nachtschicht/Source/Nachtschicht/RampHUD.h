@@ -22,6 +22,7 @@ private:
     void DrawMission(const ARampEncounter& Trial, float Scale, float FontScale);
     void DrawResults(const ARampEncounter& Trial, float Scale, float FontScale);
     void DrawPlan(const ARampEncounter& Trial, float Scale, float FontScale);
+    void DrawWallPlan(const ARampEncounter& Trial, float Scale, float FontScale);
     bool bPlanning = false;
     bool bControlling = false;
     TWeakObjectPtr<ARampEncounter> Encounter;
