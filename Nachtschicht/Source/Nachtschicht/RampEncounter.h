@@ -9,6 +9,7 @@ class AAlienRunner;
 class AAutocannon;
 class AConstructionDrone;
 class AOreOutpost;
+class AOreConveyor;
 class ANachtschichtPilot;
 class UPointLightComponent;
 class USplineComponent;
@@ -197,6 +198,7 @@ public:
     bool AtStorage(const ANachtschichtPilot* Pilot) const;
     bool CanDeliver(const ANachtschichtPilot* Pilot) const;
     const AOreOutpost* GetOutpost() const;
+    const AOreConveyor* GetConveyor() const;
     static constexpr int32 SiteCount = 4;
     static constexpr int32 Budget = 2;
     AAutocannon* GetTurret(int32 Site) const { return Turrets.IsValidIndex(Site) ? Turrets[Site].Get() : nullptr; }
@@ -232,10 +234,12 @@ private:
     void QuitGame();
     void ToggleFocus();
     void ToggleOverview();
+    void ShowBattlefield(ANachtschichtPilot& Pilot) const;
     void ToggleTurrets();
     void ToggleBreaker();
     void ToggleRebuild();
     void Interact();
+    void ToggleConveyor();
     void CycleSiteOrRotate();
     void ChooseSite(FKey Key);
     void RefreshPlan();
@@ -324,6 +328,8 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<AOreOutpost> Outpost;
+    UPROPERTY(Transient)
+    TObjectPtr<AOreConveyor> Conveyor;
     FRampMission Mission;
     TOptional<FRampResult> Result;
     TOptional<FRampResult> PreviousResult;

@@ -492,6 +492,38 @@ Alle drei Durchgänge endeten mit vier Erz im Stationslager, leerem Anzug und zw
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 ```
 
+<a id="foerderband"></a>
+
+### Erste automatische Erzlieferung · Schritt 3c
+
+**Standortwahl.** Auf `L_Rampe` schließt das Baupaket den Stationskern automatisch an den Wareneingang der Basis an. [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) verwendet für Vorschau, Bandsegmente und Kisten dieselben Streckenpunkte. Die Trassen verlaufen auf unterschiedlichen Seiten des Stegs. Mit **B** lässt sich nach dem Bau die gesamte Strecke überblicken. Für diesen Versuchsaufbau sind die Trassen fest vorgegeben. Die Bandgeometrie hat keine Kollision und nimmt keinen Schaden.
+
+| Standort | Strecke | Fahrzeit bei 7,5 m/s | Erste Ankunft ab Inbetriebnahme ohne Pause |
+|---|---:|---:|---:|
+| 1 · Erzfeld | 58,40 m | 7,79 s | 10,79 s |
+| 2 · Felsnische | 76,33 m | 10,18 s | 13,18 s |
+
+**Transport und Bilanz.** Der Bohrer braucht drei Sekunden für die erste Kiste. Der Verlader holt sie sofort ab, wenn das Band läuft. Danach lässt er mindestens vier Sekunden Abstand. Bis zu drei Kisten sind gleichzeitig unterwegs. Die kürzere Strecke verkürzt die Wartezeit auf die erste Lieferung. Bei ununterbrochenem Betrieb bestimmt an beiden Standorten der Verlader den langfristigen Durchsatz.
+
+[FOreProduction](Nachtschicht/Source/Nachtschicht/OreProduction.h) zieht beim Verladen eine Einheit vom Lager ab und merkt sich die Ankunft auf der Banduhr. Bei Ankunft verschwindet die Kiste aus der Frachtliste und der Basisbestand steigt um eins. **C** hält die Banduhr und die Beladung an. Der Bohrer läuft bis zum vollen Puffer weiter. Der Pilot kann mit **E** nur Erz aus dem Lager holen. Für diesen Schritt gilt jederzeit die Bilanz
+
+```text
+Gefördert = Lager + Anzug + unterwegs + Basis
+```
+
+Die Auswertung friert den Bestand am Wellenende ein, einschließlich der unterwegs befindlichen Kisten. **R** entfernt die aktuelle Strecke samt Fracht und setzt die Vorräte zurück. Der letzte abgeschlossene Versuch bleibt im Vergleich erhalten. Speichern und Laden über das Spielende hinaus sowie die Verarbeitung des Erzes folgen später.
+
+**Prüfung.** [Nachtschicht.Outpost.Conveyor und BeltRules](Nachtschicht/Source/Nachtschicht/Tests/ConveyorTest.cpp) prüfen beide Strecken. Der Pilot wird für den Streckentest direkt in den Messkreis versetzt. Am Erzfeld kontrolliert der Test die Mengenbilanz während der ganzen Produktion. Bei der Felsnische pausiert er eine laufende Lieferung, prüft den Lagerzuwachs und setzt den Versuch mitten im Transport zurück. Der separate Test `Outpost.Field` läuft den Steg weiterhin in beide Richtungen ab und prüft den Handtransport bei angehaltenem Band.
+
+Alle 17 Tests bestanden bei 60 FPS mit NullRHI, die vier Außenpostentests zusätzlich bei 30 und 120 FPS. Im gepackten Linux-Spiel mit Vulkan bei 1440 × 810 und 60 FPS bestanden alle vier Außenpostentests mit denselben Fahrzeiten. Der erzwungene Unity-Build in einer frischen Projektkopie war erfolgreich.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3c/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots \
+  -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

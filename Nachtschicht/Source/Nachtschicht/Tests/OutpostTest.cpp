@@ -131,12 +131,14 @@ namespace
                 Test.TestTrue(TEXT("Station online after five seconds"), Station->IsOnline() &&
                     FMath::IsNearlyEqual(M.StationAt-BuildStart,M.BuildDuration,1.e-5));
                 Shot(TEXT("OutpostBuilt"));
+                // Keep the manual delivery comparison from 3b.
+                Press(EKeys::C);
                 Press(EKeys::E);
                 Step = EStep::FirstOre;
                 break;
             case EStep::FirstOre:
                 if (!M.Ore.Stored) break;
-                Test.TestTrue(TEXT("First ore after one full cycle"), M.Ore.Stored == 1 && !M.Ore.Carried &&
+                Test.TestTrue(TEXT("First ore after one full cycle"), M.Ore.Belt.bPaused && M.Ore.Stored == 1 && !M.Ore.Carried &&
                     FMath::IsNearlyEqual(M.Time-M.StationAt, M.Ore.Cycle, .04));
                 Step = EStep::Full;
                 break;

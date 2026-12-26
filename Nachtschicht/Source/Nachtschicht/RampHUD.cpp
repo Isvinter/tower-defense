@@ -4,6 +4,7 @@
 #include "Autocannon.h"
 #include "NachtschichtPilot.h"
 #include "OreOutpost.h"
+#include "OreConveyor.h"
 #include "RampEncounter.h"
 #include "Components/SplineComponent.h"
 #include "Engine/Canvas.h"
@@ -541,7 +542,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     const bool bWalls = Trial.GetResult()->bWall || (Previous.IsSet() && Previous->bWall);
     const bool bStation = Trial.GetResult()->Mission.bOutpost || (Previous.IsSet() && Previous->Mission.bOutpost);
     const float StationRow = bWalls ? 350.f : 325.f;
-    const float Height = (StationRow - 14.f + (bStation ? 75.f : 0.f))*S;
+    const float Height = (StationRow - 14.f + (bStation ? 100.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
@@ -549,7 +550,8 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     {
         Label(TEXT("Stationskern"), 17, StationRow, Muted);
         Label(TEXT("Lager / Anzug"), 17, StationRow+25, Muted);
-        Label(TEXT("Erz an Basis"), 17, StationRow+50, Muted);
+        Label(TEXT("Auf dem Band"), 17, StationRow+50, Muted);
+        Label(TEXT("Erz an Basis"), 17, StationRow+75, Muted);
     }
     DrawRect(Muted, Left+17*S, 63*S, Width-34*S, S);
     Label(TEXT("WELLE"), 17, 36, Text);
@@ -581,7 +583,8 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         if (M.StationAt)
         {
             Label(FString::Printf(TEXT("%d / %d"),M.Ore.Stored,M.Ore.Carried), X, StationRow+25, Tint);
-            Label(FString::FromInt(M.Ore.Delivered), X, StationRow+50, Tint);
+            Label(FString::FromInt(M.Ore.Belt.Arrivals.Num()), X, StationRow+50, Tint);
+            Label(FString::FromInt(M.Ore.Delivered), X, StationRow+75, Tint);
         }
         if (bWalls) Label(M.Breaches ? FString::Printf(TEXT("%d zerstört"), M.Breaches) : M.East ? FString::Printf(TEXT("%d/%d Ost"), M.East, M.Direct+M.East)
                           : FString(Wave.bWall ? TEXT("Weg frei") : TEXT("Keine")), X, 325, Tint);
@@ -595,11 +598,13 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
     const auto& Ore = Trial.GetMission().Ore;
     const float Left = Canvas->SizeX - 346*S;
     const FLinearColor Tint = Ore.Full() ? Amber : Ice;
-    DrawRect(Panel, Left, 22*S, 324*S, 174*S);
-    DrawRect(Tint, Left, 22*S, 3*S, 174*S);
+    // Keep the drill and the outer loading bay visible in the overview.
+    const float Shift = Pilot && Pilot->IsOverview() ? Canvas->SizeY - 356*S : 0.f;
+    DrawRect(Panel, Left, Shift+22*S, 324*S, 248*S);
+    DrawRect(Tint, Left, Shift+22*S, 3*S, 248*S);
     auto Label = [&](const FString& Value, float X, float Y, FLinearColor Color)
     {
-        DrawText(Value,Color,Left+X*S,Y*S,GEngine->GetMediumFont(),FontScale);
+        DrawText(Value,Color,Left+X*S,Shift+Y*S,GEngine->GetMediumFont(),FontScale);
     };
     Label(Ore.Full() ? TEXT("LAGER VOLL   /   BOHRER PAUSIERT") : TEXT("AUSSENPOSTEN   /   ERZBOHRER"),16,36,Tint);
     Label(FString::Printf(TEXT("Lager   %d / %d"),Ore.Stored,Ore.Capacity),16,67,Text);
@@ -609,21 +614,38 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
     for (int32 I=0; I<Ore.Capacity; ++I)
     {
         const float X = Left+(16+I*Slot)*S;
-        DrawRect(FLinearColor(.08,.14,.18),X,94*S,(Slot-4)*S,10*S);
+        DrawRect(FLinearColor(.08,.14,.18),X,Shift+94*S,(Slot-4)*S,10*S);
         const float Fill = I < Ore.Stored ? 1.f : I == Ore.Stored ? Ore.Progress() : 0.f;
-        if (Fill > 0) DrawRect(I < Ore.Stored ? Amber : Ice,X,94*S,(Slot-4)*S*Fill,10*S);
+        if (Fill > 0) DrawRect(I < Ore.Stored ? Amber : Ice,X,Shift+94*S,(Slot-4)*S*Fill,10*S);
     }
     Label(FString::Printf(TEXT("Anzug   %d / %d"),Ore.Carried,Ore.CargoLimit),16,118,Text);
     Label(FString::Printf(TEXT("Basis   %d Erz"),Ore.Delivered),174,118,Text);
-    DrawRect(Muted,Left+16*S,146*S,288*S,S);
-    if (Trial.CanDeliver(Pilot))
-        Label(TEXT("[E]   Erz an der Basis abliefern"),16,160,Ice);
-    else if (Trial.AtStorage(Pilot) && Ore.Loadable())
-        Label(FString::Printf(TEXT("[E]   %d Erz aufnehmen"),Ore.Loadable()),16,160,Ice);
-    else if (Ore.Carried)
-        Label(TEXT("Erz zum Startpunkt bringen"),16,160,Amber);
+    const auto& Belt = Ore.Belt;
+    const FLinearColor Line = Belt.bPaused ? Amber : Ice;
+    Label(FString::Printf(TEXT("Band   %d / %d"),Belt.Arrivals.Num(),Belt.Slots),16,149,Line);
+    if (Belt.bPaused) Label(TEXT("Pausiert"),174,149,Amber);
+    else if (Belt.Arrivals.IsEmpty())
+        Label(FString::Printf(TEXT("Fahrt   %.1f s"),Belt.Travel).Replace(TEXT("."),TEXT(",")),174,149,Muted);
     else
-        Label(Ore.Stored ? TEXT("Abholung am Messmast") : TEXT("Erste Förderung läuft"),16,160,Muted);
+        Label(FString::Printf(TEXT("Ziel in %.1f s"),Belt.Arrivals[0]-Belt.Clock).Replace(TEXT("."),TEXT(",")),174,149,Text);
+    DrawRect(Muted,Left+16*S,Shift+181*S,288*S,2*S);
+    for (int32 I=0; I<Belt.Arrivals.Num(); ++I)
+    {
+        const float X = Left+(16+276*Belt.Progress(I))*S;
+        DrawRect(Amber,X,Shift+176*S,12*S,12*S);
+        DrawRect(Panel,X+5*S,Shift+176*S,2*S,12*S);
+    }
+    Label(Belt.bPaused ? TEXT("[C]   Förderband starten") : TEXT("[C]   Förderband anhalten"),16,201,Line);
+    if (Trial.CanDeliver(Pilot))
+        Label(TEXT("[E]   Erz an der Basis abliefern"),16,232,Ice);
+    else if (Trial.AtStorage(Pilot) && Ore.Loadable())
+        Label(FString::Printf(TEXT("[E]   %d Erz aufnehmen"),Ore.Loadable()),16,232,Ice);
+    else if (Ore.Carried)
+        Label(TEXT("Erz zum Startpunkt bringen"),16,232,Amber);
+    else if (Belt.bPaused)
+        Label(TEXT("Abholung am Messmast"),16,232,Muted);
+    else
+        Label(TEXT("[B]   Transport im Überblick"),16,232,Muted);
 }
 
 void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale)
@@ -765,9 +787,12 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
             FString::Printf(TEXT("Baudrohne    /    %d %%"), int32(Progress*100)), 91, Mission.AwaitingActivation() ? Alarm : Text);
     else if (bChoose)
     {
-        Label(Mission.OutpostSite ? TEXT("2   Felsnische     [Q] Wechsel") : TEXT("1   Am Erzfeld     [Q] Wechsel"), 91, Amber);
+        const FVector Site = Trial.GetActorTransform().InverseTransformPosition(Trial.GetOutpost()->Site(Mission.OutpostSite));
+        const double Travel = AOreConveyor::PredictTravel(Mission.OutpostSite, Site);
+        Label(FString::Printf(TEXT("[Q]   %s    /    Band %.1f s"),
+            Mission.OutpostSite ? TEXT("2 Felsnische") : TEXT("1 Erzfeld"),Travel).Replace(TEXT("."),TEXT(",")),91,Amber);
         const bool bClear = Trial.GetOutpost()->Clear(Mission.OutpostSite);
-        Label(bClear ? TEXT("[E]   Kern + Bohrer bauen   /   5 s") : TEXT("Fundament räumen!"), 120, bClear ? Text : Alarm);
+        Label(bClear ? TEXT("[E]   Kern, Bohrer und Band bauen") : TEXT("Fundament räumen!"), 120, bClear ? Text : Alarm);
     }
     else if (Mission.HasSample()) Label(TEXT("Zum Bau zurück in den Kreis"), 91, Amber);
     else if (Mission.Scan > 0.) Label(FString::Printf(TEXT("Scan läuft    /    %.1f von 3 s"), Mission.Scan), 91, Text);

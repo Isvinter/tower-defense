@@ -4,6 +4,7 @@
 #include "Autocannon.h"
 #include "NachtschichtPilot.h"
 #include "OreOutpost.h"
+#include "OreConveyor.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SplineComponent.h"
@@ -127,6 +128,7 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::H, IE_Pressed, this, &ARampEncounter::ToggleRebuild);
         InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
         InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
+        InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ARampEncounter::ToggleConveyor);
         InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ARampEncounter::CycleSiteOrRotate);
         InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ARampEncounter::PlaceWall).bConsumeInput = false;
         InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ARampEncounter::RemoveWall).bConsumeInput = false;
@@ -285,12 +287,19 @@ void ARampEncounter::ToggleFocus()
     }
 }
 
+void ARampEncounter::ShowBattlefield(ANachtschichtPilot& Pilot) const
+{
+    // Include the outer conveyor bend on the near side of the bridge.
+    if (Mission.StationAt) Pilot.ShowOverview(GetActorTransform().TransformPosition({1050,250,375}),18700.f);
+    else Pilot.ShowOverview(Route->Bounds.Origin);
+}
+
 void ARampEncounter::ToggleOverview()
 {
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
         if (Pilot->IsOverview()) Pilot->FocusOn(nullptr);
-        else Pilot->ShowOverview(Route->Bounds.Origin);
+        else ShowBattlefield(*Pilot);
     }
 }
 
@@ -474,12 +483,23 @@ void ARampEncounter::Interact()
     }
 }
 
+const AOreConveyor* ARampEncounter::GetConveyor() const
+{
+    return Conveyor;
+}
+
+void ARampEncounter::ToggleConveyor()
+{
+    if (IsRunning() && Mission.StationAt) Mission.Ore.Belt.bPaused = !Mission.Ore.Belt.bPaused;
+}
+
 void ARampEncounter::PrepareWave()
 {
     const bool bCarry = !bDrill && Mission.bOutpost;
     Mission = {};
     Mission.bOutpost = bCarry;
     Outpost->ResetSite(bCarry);
+    if (Conveyor) Conveyor->SetActorHiddenInGame(true);
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
         Pilot->CarryKit(bCarry);
@@ -597,6 +617,10 @@ void ARampEncounter::StepWave(float Seconds)
     {
         Mission.StationAt = Mission.Time;
         Outpost->Activate();
+        if (!Conveyor) Conveyor = GetWorld()->SpawnActor<AOreConveyor>(GetActorLocation(),GetActorRotation());
+        const FVector Site = GetActorTransform().InverseTransformPosition(Outpost->Site(Mission.OutpostSite));
+        Mission.Ore.Belt.Travel = Conveyor->Connect(Mission.OutpostSite,Site);
+        if (Pilot && Pilot->IsOverview()) ShowBattlefield(*Pilot);
     }
     if (bAutoRebuild && !Order.IsSet() && Mission.Breaches > Mission.Rebuilt && Mission.Rebuilt < RepairBudget)
         DispatchRebuild();
@@ -665,7 +689,7 @@ void ARampEncounter::StepWave(float Seconds)
     }
     if (Pilot && Pilot->IsTracking())
     {
-        if (!GetRemaining() && !bDrill) Pilot->ShowOverview(Route->Bounds.Origin);
+        if (!GetRemaining() && !bDrill) ShowBattlefield(*Pilot);
         else if (Lead != PreviousLead) Pilot->FocusOn(Runners[Lead].Actor);
     }
     Phase = Mission.Resolve(Combat, Core.Health > 0, GetRemaining() == 0, bDrill);
@@ -727,6 +751,10 @@ void ARampEncounter::Tick(float DeltaSeconds)
         for (int32 Site : Built) Turrets[Site]->UpdateWeapon(DeltaSeconds, nullptr);
     }
     UpdateDrone(DeltaSeconds);
-    if (Mission.StationAt) Outpost->UpdateProduction(Mission.Ore);
+    if (Mission.StationAt)
+    {
+        Outpost->UpdateProduction(Mission.Ore);
+        Conveyor->Present(Mission.Ore.Belt);
+    }
     else if (Mission.BuildStartedAt) Outpost->Print(Mission.BuildProgress());
 }
