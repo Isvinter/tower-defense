@@ -7,6 +7,8 @@
 class AAlienRunner;
 class AAutocannon;
 class AConstructionDrone;
+class AOreOutpost;
+class ANachtschichtPilot;
 class UPointLightComponent;
 class USplineComponent;
 class UStaticMeshComponent;
@@ -48,6 +50,11 @@ struct FRampMission
 {
     static constexpr double Window = 60.;
     static constexpr double Duration = 3.;
+    static constexpr double BuildDuration = 5.;
+    bool bOutpost = false;
+    int32 OutpostSite = 0;
+    double BuildStartedAt = 0.;
+    double StationAt = 0.;
     double Time = 0.;
     double Scan = 0.;
     double SampleAt = 0.;
@@ -60,6 +67,16 @@ struct FRampMission
     int32 Breaches = 0;
     int32 Rebuilt = 0;
     bool HasSample() const { return Scan >= Duration; }
+    bool ObjectiveDone() const { return bOutpost ? StationAt > 0. : HasSample(); }
+    bool ChoosingSite() const { return bOutpost && HasSample() && !BuildStartedAt; }
+    bool AwaitingActivation() const
+    {
+        return BuildStartedAt && !StationAt && Time >= BuildStartedAt + BuildDuration - 1.e-6;
+    }
+    double BuildProgress() const
+    {
+        return BuildStartedAt ? FMath::Clamp((Time-BuildStartedAt)/BuildDuration, 0., 1.) : 0.;
+    }
     void Advance(double Seconds, bool bInRange);
     ERampPhase Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const;
 };
@@ -174,6 +191,8 @@ public:
     const TOptional<FRampResult>& GetPreviousResult() const { return PreviousResult; }
     FVector GetScanCenter() const { return GetActorTransform().TransformPosition(ScanCenter); }
     float GetScanRadius() const { return ScanRadius; }
+    bool AtScanner(const ANachtschichtPilot* Pilot) const;
+    const AOreOutpost* GetOutpost() const;
     static constexpr int32 SiteCount = 4;
     static constexpr int32 Budget = 2;
     AAutocannon* GetTurret(int32 Site) const { return Turrets.IsValidIndex(Site) ? Turrets[Site].Get() : nullptr; }
@@ -212,6 +231,8 @@ private:
     void ToggleTurrets();
     void ToggleBreaker();
     void ToggleRebuild();
+    void UseKit();
+    void CycleSiteOrRotate();
     void ChooseSite(FKey Key);
     void RefreshPlan();
     void RefreshCoverage();
@@ -297,6 +318,8 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<AAlienRunner> Spare;
 
+    UPROPERTY(Transient)
+    TObjectPtr<AOreOutpost> Outpost;
     FRampMission Mission;
     TOptional<FRampResult> Result;
     TOptional<FRampResult> PreviousResult;

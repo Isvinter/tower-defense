@@ -50,6 +50,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void FellOutOfWorld(const UDamageType& DamageType) override;
     bool ReturnToStart();
+    bool AtDepot() const { return FVector::DistSquared(GetActorLocation(), SpawnTransform.GetLocation()) <= 600.*600.; }
+    void CarryKit(bool bCarry);
     virtual void Landed(const FHitResult& Hit) override;
 
     void UpdateControls(const ARampEncounter& Trial, float Seconds);
@@ -107,6 +109,8 @@ private:
 
     UPROPERTY()
     TObjectPtr<USceneComponent> Torso;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Kit;
 
     UPROPERTY()
     TObjectPtr<USceneComponent> Shoulders[2];

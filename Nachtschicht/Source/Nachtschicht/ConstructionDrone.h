@@ -21,9 +21,12 @@ public:
     void Build(const FWallOrder& Job);
     void Finish();
     void Return(float Seconds);
+    void LaunchKit(const FTransform& Foundation, FVector Origin);
+    void PrintCore(double Travel, double Fraction, double Height);
 
 private:
     void Fly(float Alpha, FVector Destination);
+    void WeldAt(FVector Tip, bool bPrinting, double Time);
 
     UPROPERTY()
     TObjectPtr<USceneComponent> Site;
