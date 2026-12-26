@@ -81,13 +81,14 @@ struct FOreProduction
     double Progress() const { return Elapsed / Cycle; }
     int32 Loadable() const { return FMath::Min(Stored, CargoLimit - Carried); }
 
-    void Advance(double Seconds)
+    void Advance(double Seconds, bool bPowered)
     {
         // Stop at each event so an item produced at the end of a step
         // cannot travel for that entire step, even during a long update.
         while (Seconds > 0.)
         {
-            double Step = Full() ? Seconds : FMath::Min(Seconds, Cycle-Elapsed);
+            const bool bDrilling = bPowered && !Full();
+            double Step = bDrilling ? FMath::Min(Seconds, Cycle-Elapsed) : Seconds;
             if (Belt.Running())
             {
                 if (!Belt.Arrivals.IsEmpty())
@@ -98,7 +99,7 @@ struct FOreProduction
             }
             Seconds -= Step;
             Smelter.Advance(Step);
-            if (!Full())
+            if (bDrilling)
             {
                 Elapsed += Step;
                 if (Elapsed >= Cycle-1.e-8)

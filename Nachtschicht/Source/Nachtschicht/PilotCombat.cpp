@@ -139,7 +139,7 @@ void ANachtschichtPilot::Landed(const FHitResult& Hit)
 void ANachtschichtPilot::UpdateControls(const ARampEncounter& Trial, float Seconds)
 {
     LeapCooldown = FMath::Max(0.f, LeapCooldown - Seconds);
-    bEquipmentActive = Trial.IsRunning() && !IsTracking();
+    bEquipmentActive = Trial.IsRunning() && !IsTracking() && !Trial.IsRouting();
     Aim = {};
     auto* PC = Cast<APlayerController>(GetController());
     FVector Origin, Ray;

@@ -232,7 +232,9 @@ void ARampHUD::DrawHUD()
         }
         else Prompt += Trial->GetOrder().IsSet() ? TEXT("      [M]  Auftrag") : TEXT("      [M]  Mauer");
     }
-    if (bControlling)
+    if (Trial->IsRouting())
+        Prompt = TEXT("[LMT]  Mast setzen      [RMT]  Zurück      [Enter]  Anschließen      [L]  Abbrechen");
+    else if (bControlling)
     {
         DrawEquipment(*Pilot, Scale, FontScale);
         if (Trial->GetRemaining() && !Pilot->IsLeaping() && !Pilot->IsPreviewingLeap()) Prompt += TEXT("      [LMT]  Feuern");
@@ -241,7 +243,7 @@ void ARampHUD::DrawHUD()
             Prompt += FString::Printf(TEXT("      Sprung in %.1f s"), Pilot->GetLeapCooldown());
         else Prompt += Pilot->IsPreviewingLeap() ? TEXT("      [RMT]  Loslassen") : TEXT("      [RMT]  Sprung planen");
     }
-    if (Trial->GetRemaining() && Trial->GetRunner()->IsAlive())
+    if (!Trial->IsRouting() && Trial->GetRemaining() && Trial->GetRunner()->IsAlive())
     {
         Prompt += bTracking ? TEXT("      [F]  Zum Piloten") : TEXT("      [F]  Läufer verfolgen");
     }
@@ -542,7 +544,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     const bool bWalls = Trial.GetResult()->bWall || (Previous.IsSet() && Previous->bWall);
     const bool bStation = Trial.GetResult()->Mission.bOutpost || (Previous.IsSet() && Previous->Mission.bOutpost);
     const float StationRow = bWalls ? 350.f : 325.f;
-    const float Height = (StationRow - 14.f + (bStation ? 150.f : 0.f))*S;
+    const float Height = (StationRow - 14.f + (bStation ? 175.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
@@ -554,6 +556,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(TEXT("Erz geliefert"), 17, StationRow+75, Muted);
         Label(TEXT("Frei / im Ofen"), 17, StationRow+100, Muted);
         Label(TEXT("Legierung"), 17, StationRow+125, Text);
+        Label(TEXT("Ohne Strom"), 17, StationRow+150, Muted);
     }
     DrawRect(Muted, Left+17*S, 63*S, Width-34*S, S);
     Label(TEXT("WELLE"), 17, 36, Text);
@@ -590,6 +593,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
             const auto& Furnace = M.Ore.Smelter;
             Label(FString::Printf(TEXT("%d / %d"),Furnace.Stock,Furnace.InProcess()), X, StationRow+100, Tint);
             Label(FString::Printf(TEXT("%d Barren"),Furnace.Ingots), X, StationRow+125, bCurrent ? Amber : Tint);
+            Label(Time(M.UnpoweredSeconds), X, StationRow+150, Tint);
         }
         if (bWalls) Label(M.Breaches ? FString::Printf(TEXT("%d zerstört"), M.Breaches) : M.East ? FString::Printf(TEXT("%d/%d Ost"), M.East, M.Direct+M.East)
                           : FString(Wave.bWall ? TEXT("Weg frei") : TEXT("Keine")), X, 325, Tint);
@@ -602,19 +606,24 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
 {
     const auto& Ore = Trial.GetMission().Ore;
     const float Left = Canvas->SizeX - 346*S;
-    const FLinearColor Tint = Ore.Full() ? Amber : Ice;
+    const auto& Mission = Trial.GetMission();
+    const bool bPowered = Mission.Powered();
+    const FLinearColor Tint = !bPowered ? Alarm : Ore.Full() ? Amber : Ice;
     // Keep the drill and the outer loading bay visible in the overview.
     const bool bOverview = Pilot && Pilot->IsOverview();
-    const float Shift = bOverview ? Canvas->SizeY - 356*S : 0.f;
-    DrawRect(Panel, Left, Shift+22*S, 324*S, 248*S);
-    DrawRect(Tint, Left, Shift+22*S, 3*S, 248*S);
+    const float Shift = bOverview ? Canvas->SizeY - 389*S : 0.f;
+    DrawRect(Panel, Left, Shift+22*S, 324*S, 281*S);
+    DrawRect(Tint, Left, Shift+22*S, 3*S, 281*S);
     auto Label = [&](const FString& Value, float X, float Y, FLinearColor Color)
     {
         DrawText(Value,Color,Left+X*S,Shift+Y*S,GEngine->GetMediumFont(),FontScale);
     };
-    Label(Ore.Full() ? TEXT("LAGER VOLL   /   BOHRER PAUSIERT") : TEXT("AUSSENPOSTEN   /   ERZBOHRER"),16,36,Tint);
+    Label(!Mission.Power.Installed() ? TEXT("BOHRER   /   LEITUNG FEHLT") :
+        !bPowered ? TEXT("BOHRER   /   STROMAUSFALL") : Ore.Full() ? TEXT("LAGER VOLL   /   BOHRER PAUSIERT") : TEXT("AUSSENPOSTEN   /   ERZBOHRER"),16,36,Tint);
     Label(FString::Printf(TEXT("Lager   %d / %d"),Ore.Stored,Ore.Capacity),16,67,Text);
-    if (!Ore.Full())
+    if (!bPowered)
+        Label(FString::Printf(TEXT("Halt   %.0f %%"),100.*Ore.Progress()),174,67,Alarm);
+    else if (!Ore.Full())
         Label(FString::Printf(TEXT("+1 Erz in %.1f s"),Ore.Cycle-Ore.Elapsed).Replace(TEXT("."),TEXT(",")),174,67,Muted);
     constexpr float Slot = 292.f / FOreProduction::Capacity;
     for (int32 I=0; I<Ore.Capacity; ++I)
@@ -622,7 +631,7 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
         const float X = Left+(16+I*Slot)*S;
         DrawRect(FLinearColor(.08,.14,.18),X,Shift+94*S,(Slot-4)*S,10*S);
         const float Fill = I < Ore.Stored ? 1.f : I == Ore.Stored ? Ore.Progress() : 0.f;
-        if (Fill > 0) DrawRect(I < Ore.Stored ? Amber : Ice,X,Shift+94*S,(Slot-4)*S*Fill,10*S);
+        if (Fill > 0) DrawRect(I < Ore.Stored ? Amber : Tint,X,Shift+94*S,(Slot-4)*S*Fill,10*S);
     }
     Label(FString::Printf(TEXT("Anzug   %d / %d"),Ore.Carried,Ore.CargoLimit),16,118,Text);
     Label(FString::Printf(TEXT("Geliefert   %d"),Ore.Delivered),174,118,Text);
@@ -651,11 +660,16 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
     else if (Belt.bPaused)
         Label(TEXT("Abholung am Messmast"),16,232,Muted);
     else
-        Label(TEXT("[B]   Transport im Überblick"),16,232,Muted);
+        Label(bOverview ? TEXT("[B]   Zurück zum Piloten") : TEXT("[B]   Transport im Überblick"),16,232,Muted);
+
+    if (Trial.IsRouting()) Label(TEXT("Leitung in Planung"),16,263,Amber);
+    else if (!Mission.Power.Installed()) Label(TEXT("[L]   Stromleitung verlegen"),16,263,Amber);
+    else Label(bPowered ? TEXT("[P]   Strom aus     [L]   Umbau") :
+        TEXT("[P]   Strom an      [L]   Umbau"),16,263,bPowered ? Ice : Amber);
 
     // Keep the receiver separate from the remote mine in the overview.
     const auto& Furnace = Ore.Smelter;
-    const float Top = bOverview ? 22.f : 280.f;
+    const float Top = bOverview ? 22.f : 313.f;
     const FLinearColor Heat = Furnace.Active() ? Amber : Muted;
     DrawRect(Panel, Left, Top*S, 324*S, 126*S);
     DrawRect(Heat, Left, Top*S, 3*S, 126*S);
@@ -675,6 +689,62 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
     const double Filled = Furnace.Active() ? Furnace.Progress() : double(Furnace.Stock)/Furnace.Cost;
     DrawRect(Furnace.Active() ? Amber : Ice,Left+16*S,(Top+69)*S,288*S*Filled,7*S);
     LineText(FString::Printf(TEXT("Legierung   %d    ·    Erz frei   %d"),Furnace.Ingots,Furnace.Stock),91,Text);
+}
+
+void ARampHUD::DrawPowerPlan(const ARampEncounter& Trial, float S, float FontScale)
+{
+    const auto& Draft = Trial.GetDraft();
+    const auto& Cursor = Trial.GetPoleCursor();
+    const bool bSnap = Cursor.IsSet() && Draft.AtSocket(*Cursor);
+    auto Preview = Draft;
+    const bool bValid = Cursor.IsSet() && !bSnap && Preview.AddPole(*Cursor);
+    auto Screen = [&](FVector P) { return Project(Trial.GetActorTransform().TransformPosition(P)); };
+    auto Stroke = [&](FVector A, FVector B, FLinearColor Color, float Thickness)
+    {
+        DrawLine(A.X,A.Y,B.X,B.Y,Panel,(Thickness+2)*S);
+        DrawLine(A.X,A.Y,B.X,B.Y,Color,Thickness*S);
+    };
+    const FVector Down(0,0,Draft.Height);
+    const double Z = Draft.Points[0].Z-Draft.Height;
+    for (int32 Leg : {0,1})
+    {
+        const FBox2D Deck = Draft.Deck(Leg);
+        const FVector A = Screen({Deck.Min.X,Deck.Min.Y,Z});
+        const FVector B = Screen({Deck.Max.X,Deck.Min.Y,Z});
+        const FVector C = Screen({Deck.Max.X,Deck.Max.Y,Z});
+        const FVector D = Screen({Deck.Min.X,Deck.Max.Y,Z});
+        Stroke(A,B,Ice,1);
+        Stroke(B,C,Ice,1);
+        Stroke(C,D,Ice,1);
+        Stroke(D,A,Ice,1);
+    }
+    const auto& Points = Preview.Points;
+    for (int32 I=0; I<Points.Num(); ++I)
+    {
+        const FVector Head = Screen(Points[I]);
+        const bool bTarget = I==Points.Num()-1;
+        if (I) Stroke(Screen(Points[I-1]),Head,Ice,3);
+        if (I && !bTarget) Stroke(Head,Screen(Points[I]-Down),Amber,3);
+        const float Radius = (bTarget ? 12.f : 6.f)*S;
+        DrawRect(Panel,Head.X-Radius,Head.Y-Radius,2*Radius,2*Radius);
+        DrawRect(bTarget && !bSnap ? Amber : Ice,Head.X-Radius+2*S,Head.Y-Radius+2*S,2*Radius-4*S,2*Radius-4*S);
+    }
+    if (Cursor.IsSet() && !bValid && !bSnap)
+    {
+        const FVector P = Screen(*Cursor);
+        for (float Sign : {-1.f,1.f})
+            Stroke(P-FVector(7,Sign*7,0)*S,P+FVector(7,Sign*7,0)*S,Alarm,2);
+    }
+    const float Left = Canvas->SizeX*.5f-222*S;
+    DrawRect(Panel,Left,22*S,444*S,74*S);
+    const FString Title = FString::Printf(TEXT("STROM   /   %.1f von %.0f m    ·    Masten  %d / %d"),
+        Draft.Length()/100.,Draft.Budget/100.,Draft.Points.Num()-2,Draft.MaxPoles);
+    DrawText(Title.Replace(TEXT("."),TEXT(",")),Ice,Left+16*S,34*S,GEngine->GetMediumFont(),FontScale);
+    const FString Hint = bSnap ? TEXT("[LMT]   Am Außenposten anschließen") :
+        bValid ? FString::Printf(TEXT("[LMT]   Mast setzen    ·    danach %.1f m"),Preview.Length()/100.).Replace(TEXT("."),TEXT(",")) :
+        Draft.Points.Num()==Draft.MaxPoles+2 ? TEXT("[Enter]   Anschließen oder [RMT]   Zurück") :
+        TEXT("Mast auf Steg setzen oder direkt per Enter");
+    DrawText(Hint,Text,Left+16*S,63*S,GEngine->GetMediumFont(),FontScale);
 }
 
 void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale)
@@ -710,6 +780,7 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     if (Mission.StationAt)
     {
         DrawProduction(Trial, Pilot, S, FontScale);
+        if (Trial.IsRouting()) DrawPowerPlan(Trial,S,FontScale);
         return;
     }
 

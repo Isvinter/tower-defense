@@ -19,27 +19,27 @@ bool FBeltRules::RunTest(const FString& Parameters)
     FOreProduction Ore;
     auto& Belt = Ore.Belt;
     Belt.Travel = 10.;
-    Ore.Advance(3.);
+    Ore.Advance(3.,true);
     TestTrue(TEXT("Debit exactly once on dispatch"), !Ore.Stored && !Ore.Delivered &&
         Belt.Arrivals.Num()==1 && Belt.Progress(0)==0.);
-    Ore.Advance(9.);
+    Ore.Advance(9.,true);
     TestTrue(TEXT("Three separate crates, no premature credit"), Belt.Arrivals.Num()==3 &&
         Ore.Stored==1 && !Ore.Delivered && Belt.Progress(0)>Belt.Progress(1));
     Belt.bPaused = true;
     const auto Before = Belt.Arrivals;
-    Ore.Advance(60.);
+    Ore.Advance(60.,true);
     TestTrue(TEXT("Belt freezes while drill fills buffer"), Ore.Full() && Belt.Clock==12. && Belt.Arrivals==Before);
     Ore.Load();
     Ore.Unload();
     TestTrue(TEXT("Manual delivery cannot withdraw freight"), Ore.Stored==2 && Ore.Delivered==2 && !Belt.Received);
     Belt.bPaused = false;
-    Ore.Advance(.99);
+    Ore.Advance(.99,true);
     TestEqual(TEXT("No catchup credit"),Ore.Delivered,2);
-    Ore.Advance(.01);
+    Ore.Advance(.01,true);
     TestTrue(TEXT("First arrival credited once"), Ore.Delivered==3 && Belt.Received==1 && Belt.Arrivals.Num()==2);
     FOreProduction SmallSteps = Ore;
-    Ore.Advance(36.);
-    for (int32 I=0; I<4320; ++I) SmallSteps.Advance(1./120.);
+    Ore.Advance(36.,true);
+    for (int32 I=0; I<4320; ++I) SmallSteps.Advance(1./120.,true);
     TestTrue(TEXT("Long updates preserve inventory and departure timing"), Ore.Stored==SmallSteps.Stored &&
         Ore.Delivered==SmallSteps.Delivered && Belt.Arrivals.Num()==SmallSteps.Belt.Arrivals.Num() &&
         FMath::IsNearlyEqual(Belt.NextLoad,SmallSteps.Belt.NextLoad,1.e-6));
@@ -50,7 +50,7 @@ namespace
 {
     class FConveyorRun : public IAutomationLatentCommand
     {
-        enum class EStep { Setup, Launch, Survey, Build, Depart, Pause, Resume, Receive,
+        enum class EStep { Setup, Launch, Survey, Build, Connect, Depart, Pause, Resume, Receive,
             Heat, Pour, Cast, WaitForOre, NextBatch, Result, Reset, Check, Done };
     public:
         explicit FConveyorRun(FAutomationTestBase& InTest) : Test(InTest) {}
@@ -81,7 +81,7 @@ namespace
             const auto& Ore = M.Ore;
             const auto& Belt = Ore.Belt;
             const auto& Furnace = Ore.Smelter;
-            const double Active = M.Time-M.StationAt;
+            const double Active = M.Time-M.StationAt-M.UnpoweredSeconds;
             if (Step != EStep::Setup && World->GetTimeSeconds()-Start > 100.)
             {
                 Test.AddError(FString::Printf(TEXT("Conveyor test stalled at step %d, time %.2f"),int32(Step),M.Time));
@@ -128,6 +128,13 @@ namespace
             case EStep::Build:
                 Test.TestEqual(TEXT("Planned foundation"),M.OutpostSite,Site);
                 Press(EKeys::E);
+                Step = EStep::Connect;
+                break;
+            case EStep::Connect:
+                if (!M.StationAt) break;
+                InstalledAt = Belt.Clock;
+                Press(EKeys::L);
+                Press(EKeys::Enter);
                 Step = EStep::Depart;
                 break;
             case EStep::Depart:
@@ -162,7 +169,7 @@ namespace
             case EStep::Receive:
                 if (!Ore.Delivered) break;
                 Test.TestTrue(TEXT("One credit at actual arrival"), Belt.Received==1 && Ore.Delivered==1 &&
-                    FMath::IsNearlyEqual(Belt.Clock,Ore.Cycle+Belt.Travel,.05));
+                    FMath::IsNearlyEqual(Belt.Clock,InstalledAt+Ore.Cycle+Belt.Travel,.05));
                 Test.AddInfo(FString::Printf(TEXT("Conveyor site %d: trip %.3f s, first credit at belt time %.3f s"),
                     Site+1,Belt.Travel,Belt.Clock));
                 Shot(Site ? TEXT("ConveyorOuter") : TEXT("ConveyorInner"));
@@ -245,7 +252,7 @@ namespace
         TWeakObjectPtr<ARampEncounter> Trial;
         EStep Step = EStep::Setup;
         int32 Site = 0;
-        double Start = 0., ShortTravel = 0., Frozen = 0., HeatingAt = 0.;
+        double Start = 0., InstalledAt = 0., ShortTravel = 0., Frozen = 0., HeatingAt = 0.;
     };
 }
 

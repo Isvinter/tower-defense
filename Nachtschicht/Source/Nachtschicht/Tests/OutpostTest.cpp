@@ -17,7 +17,7 @@ namespace
     {
         enum class EStep
         {
-            Setup, Kit, Launch, Walk, Turn, Stop, Scan, Choose, Confirm, Print, Finish,
+            Setup, Kit, Launch, Walk, Turn, Stop, Scan, Choose, Confirm, Print, Finish, Connected,
             FirstOre, Full, Collect, Depart, Bridge, Back, Deliver, Pour, Outcome,
             Restart, Reset, Second, Remote, Return, Occupy, Wait, Release, Drill, Cleanup
         };
@@ -130,7 +130,15 @@ namespace
                 if (M.Time < BuildStart + M.BuildDuration + .5) break;
                 Test.TestTrue(TEXT("Station online after five seconds"), Station->IsOnline() &&
                     FMath::IsNearlyEqual(M.StationAt-BuildStart,M.BuildDuration,1.e-5));
+                Test.TestTrue(TEXT("No ore without a line"),!M.Powered() && !M.Ore.Elapsed && M.UnpoweredSeconds>=.49);
                 Shot(TEXT("OutpostBuilt"));
+                Press(EKeys::L);
+                Press(EKeys::Enter);
+                Step = EStep::Connected;
+                break;
+            case EStep::Connected:
+                Test.TestTrue(TEXT("Direct line supplies the drill"),M.Powered() && M.Power.Points.Num()==2);
+                Press(EKeys::B);
                 // Keep the manual delivery comparison from 3b.
                 Press(EKeys::C);
                 Press(EKeys::E);
@@ -139,19 +147,19 @@ namespace
             case EStep::FirstOre:
                 if (!M.Ore.Stored) break;
                 Test.TestTrue(TEXT("First ore after one full cycle"), M.Ore.Belt.bPaused && M.Ore.Stored == 1 && !M.Ore.Carried &&
-                    FMath::IsNearlyEqual(M.Time-M.StationAt, M.Ore.Cycle, .04));
+                    FMath::IsNearlyEqual(M.Time-M.StationAt-M.UnpoweredSeconds, M.Ore.Cycle, .04));
                 Step = EStep::Full;
                 break;
             case EStep::Full:
                 if (!M.Ore.Full()) break;
                 Test.TestTrue(TEXT("Buffer fills on fourth cycle"),
-                    FMath::IsNearlyEqual(M.Time-M.StationAt,M.Ore.Cycle*M.Ore.Capacity,.04));
+                    FMath::IsNearlyEqual(M.Time-M.StationAt-M.UnpoweredSeconds,M.Ore.Cycle*M.Ore.Capacity,.04));
                 Test.AddInfo(FString::Printf(TEXT("Buffer full at %.2f s"),M.Time));
                 Shot(TEXT("OreFull"));
                 Step = EStep::Collect;
                 break;
             case EStep::Collect:
-                if (M.Time < M.StationAt + M.Ore.Cycle*M.Ore.Capacity + .75) break;
+                if (M.Time < M.StationAt + M.UnpoweredSeconds + M.Ore.Cycle*M.Ore.Capacity + .75) break;
                 Test.TestTrue(TEXT("Full buffer suspends drill"), M.Ore.Full() && M.Ore.Elapsed == 0.);
                 Press(EKeys::E);
                 Step = EStep::Depart;
@@ -280,23 +288,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOreRulesTest, "Nachtschicht.Outpost.Production
 bool FOreRulesTest::RunTest(const FString& Parameters)
 {
     FOreProduction Ore;
-    Ore.Advance(3.5);
+    Ore.Advance(3.5,true);
     Ore.Load();
     TestTrue(TEXT("Partial pickup preserves cycle"), Ore.Carried == 1 && !Ore.Stored && Ore.Elapsed == .5);
-    Ore.Advance(6.);
+    Ore.Advance(6.,true);
     Ore.Load();
     Ore.Load();
     TestTrue(TEXT("No overloading"), Ore.Carried == 2 && Ore.Stored == 1);
     Ore.Unload();
     Ore.Unload();
     TestTrue(TEXT("No double delivery"), Ore.Delivered == 2 && !Ore.Carried);
-    Ore.Advance(60.);
-    Ore.Advance(60.);
+    Ore.Advance(60.,true);
+    Ore.Advance(60.,true);
     TestTrue(TEXT("Large time steps respect cap"), Ore.Full() && Ore.Elapsed == 0.);
     Ore.Load();
-    Ore.Advance(Ore.Cycle-.01);
+    Ore.Advance(Ore.Cycle-.01,true);
     TestEqual(TEXT("No banked time"), Ore.Stored,2);
-    Ore.Advance(.01);
+    Ore.Advance(.01,true);
     TestEqual(TEXT("Resume after a complete cycle"), Ore.Stored,3);
     TestEqual(TEXT("All seven units accounted for"), Ore.Stored+Ore.Carried+Ore.Delivered,7);
     return true;

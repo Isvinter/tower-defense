@@ -18,6 +18,7 @@ public:
     AOreConveyor();
     static double PredictTravel(int32 Site, FVector Station);
     double Connect(int32 Site, FVector Station);
+    FVector Receiver() const { return Path.Last(); }
     void Present(const FOreBelt& Belt);
 
 private:

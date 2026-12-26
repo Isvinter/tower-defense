@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Die Schmelze am Hauptkern verarbeitet je zwei Erz zu einem Legierungsbarren. Band und Pilot liefern in denselben Vorrat. [Schmelze und Testzeiten](TDD.md#schmelze) · [Förderband](TDD.md#foerderband) · [Bohrer](TDD.md#erzbohrer) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Der Bohrer braucht jetzt eine Stromleitung. Du kannst direkt über die Schlucht gehen oder Masten auf dem Steg setzen. [Leitung und Testzeiten](TDD.md#stromleitung) · [Schmelze](TDD.md#schmelze) · [Förderband](TDD.md#foerderband) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3d Schmelze und Legierungen**
+**Spieltest · 3e Stromleitung zum Außenposten**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3e/Linux/Nachtschicht.sh
+```
+
+1. **1** und **2** für A+B, **E** fürs Baupaket, **Leertaste** zum Start. Mit **S+D** bis zum Knick laufen, mit **W+D** über den Steg zum Messmast. Drei Sekunden im Kreis bleiben, optional mit **Q** die Felsnische wählen und mit **E** bauen.
+2. Nach fünf Sekunden steht der Außenposten. Der Bohrer wartet auf Strom. **L** öffnet die Planung in der Übersicht. Die Leitung beginnt automatisch am Empfangstor der Basis. **Enter** verbindet beide Anschlüsse direkt.
+3. Für eine eigene Trasse mit **L** erneut planen. Mit **Linksklick** entlang der markierten Flächen auf dem Steg bis zu drei Masten von der Basis in Richtung Bohrer setzen. Mit **Rechtsklick** den letzten Mast entfernen. **Enter** oder ein Klick auf den gelben Anschluss am Außenposten übernimmt die Trasse. **L** verwirft den Entwurf. Die Welle läuft weiter.
+4. Sobald die erste Kiste fährt, **P** drücken. Der Bohrer hält an, die Kiste fährt weiter. Nach der Ankunft wartet die Schmelze auf das zweite Erz. Nochmals **P** drücken und den angefangenen Bohrzyklus beobachten. **C** schaltet unabhängig davon das Band.
+5. Mit **B** zurück zum Piloten. **R** setzt die Runde inklusive Leitung zurück. In der Auswertung zählt „Ohne Strom“ ab Fertigstellung des Außenpostens.
+
+Das Baupaket enthält versuchsweise 80 m Leitung. Der Umbau kostet keine Legierungen. Die Welle lässt sich wie bisher mit einem fertigen Stationskern und erfolgreicher Verteidigung gewinnen.
+
+**Früherer Spieltest · 3d Schmelze und Legierungen**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3d/Linux/Nachtschicht.sh
@@ -164,9 +178,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 3e Stromleitung zum Außenposten**
+**Nächster Schritt · 3f Standardmunition**
 
-Eine frei verlegte Stromleitung verbindet die Basis mit dem Außenposten. Der erste Test zeigt, wie die Förderung auf einen Stromausfall und die Wiederherstellung der Verbindung reagiert.
+Die Werkstatt verarbeitet Legierungen zu Standardmunition und versorgt die Maschinenkanonen automatisch. Der erste Vergleich soll zeigen, ob die Startmagazine für eine normale Welle reichen und der Nachschub rechtzeitig eintrifft.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -206,7 +220,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 3b · Bohrer und Pufferlager | Der Bohrer stoppt bei vollem Lager und läuft nach einer Entnahme selbstständig wieder an. |
 | ☑ | 3c · Automatische Lieferung | Die erste Kiste erreicht die Basis, während der Pilot weiterkämpft. |
 | ☑ | 3d · Schmelze und Legierungen | Aus zwei Erz entsteht in drei Sekunden ein Legierungsbarren. |
-| ☐ | 3e · Stromleitung | Eine Leitung versorgt den Bohrer am Außenposten. |
+| ☑ | 3e · Stromleitung | Die Leitung versorgt den Bohrer. Bei Stromausfall bleibt sein Fortschritt erhalten. |
+| ☐ | 3f · Standardmunition | Die erste Legierung führt zu automatischem Munitionsnachschub. |
 
 ## Danach
 

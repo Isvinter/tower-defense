@@ -6,6 +6,7 @@
 #include "OreOutpost.h"
 #include "OreConveyor.h"
 #include "BaseSmelter.h"
+#include "OutpostCable.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SplineComponent.h"
@@ -132,9 +133,12 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
         InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
         InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ARampEncounter::ToggleConveyor);
+        InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ARampEncounter::ToggleRouting);
+        InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &ARampEncounter::ConfirmCable);
+        InputComponent->BindKey(EKeys::P, IE_Pressed, this, &ARampEncounter::TogglePower);
         InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ARampEncounter::CycleSiteOrRotate);
-        InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ARampEncounter::PlaceWall).bConsumeInput = false;
-        InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ARampEncounter::RemoveWall).bConsumeInput = false;
+        InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ARampEncounter::PrimaryClick).bConsumeInput = false;
+        InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ARampEncounter::SecondaryClick).bConsumeInput = false;
         for (const FKey& Key : SiteKeys)
         {
             InputComponent->BindKey(Key, IE_Pressed, this, &ARampEncounter::ChooseSite);
@@ -497,8 +501,84 @@ void ARampEncounter::ToggleConveyor()
     if (IsRunning() && Mission.StationAt) Mission.Ore.Belt.bPaused = !Mission.Ore.Belt.bPaused;
 }
 
+void ARampEncounter::ToggleRouting()
+{
+    if (!IsRunning() || !Mission.StationAt) return;
+    if (IsRouting())
+    {
+        Draft = {};
+        return;
+    }
+    auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this,0));
+    if (!Pilot || Pilot->IsLeaping()) return;
+    ShowBattlefield(*Pilot);
+    const FVector Station = GetActorTransform().InverseTransformPosition(Outpost->Site(Mission.OutpostSite));
+    const FVector Receiver = Conveyor->Receiver();
+    Draft.Points.Add({Receiver.X,Receiver.Y,Station.Z+Draft.Height});
+    Draft.Points.Add(Station+FVector(0,0,Draft.Height));
+    PoleCursor.Reset();
+}
+
+void ARampEncounter::UpdatePoleCursor()
+{
+    PoleCursor.Reset();
+#if WITH_DEV_AUTOMATION_TESTS
+    if (TestPoleFoot.IsSet())
+    {
+        PoleCursor = TestPoleFoot;
+        return;
+    }
+#endif
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    FVector Origin, Ray;
+    if (!PC || !PC->DeprojectMousePositionToWorld(Origin,Ray)) return;
+    Origin = GetActorTransform().InverseTransformPosition(Origin);
+    Ray = GetActorTransform().InverseTransformVector(Ray);
+    if (Ray.Z >= -1.e-6) return;
+    // Snap to the raised socket as well as the footprint under it.
+    const double Z = Draft.Points[0].Z;
+    const FVector Head = Origin+Ray*((Z-Origin.Z)/Ray.Z);
+    PoleCursor = Draft.AtSocket(Head) ? Head : Origin+Ray*((Z-Draft.Height-Origin.Z)/Ray.Z);
+}
+
+void ARampEncounter::PrimaryClick()
+{
+    if (!IsRouting()) return PlaceWall();
+    UpdatePoleCursor();
+    if (!PoleCursor.IsSet()) return;
+    if (Draft.AtSocket(*PoleCursor)) ConfirmCable();
+    else Draft.AddPole(*PoleCursor);
+}
+
+void ARampEncounter::SecondaryClick()
+{
+    if (!IsRouting()) return RemoveWall();
+    if (Draft.Points.Num()>2) Draft.Points.RemoveAt(Draft.Points.Num()-2);
+    else Draft = {};
+}
+
+void ARampEncounter::ConfirmCable()
+{
+    if (!IsRunning() || !IsRouting()) return;
+    if (!Cable) Cable = GetWorld()->SpawnActor<AOutpostCable>(GetActorLocation(),GetActorRotation());
+    if (!Cable) return;
+    Mission.Power = Draft;
+    Mission.bIsolated = false;
+    Draft = {};
+    Cable->Install(Mission.Power);
+}
+
+void ARampEncounter::TogglePower()
+{
+    if (!IsRunning() || IsRouting() || !Mission.Power.Installed()) return;
+    Mission.bIsolated = !Mission.bIsolated;
+    Cable->SetLive(Mission.Powered());
+}
+
 void ARampEncounter::PrepareWave()
 {
+    Draft = {};
+    if (Cable) Cable->SetActorHiddenInGame(true);
     const bool bCarry = !bDrill && Mission.bOutpost;
     Mission = {};
     Mission.bOutpost = bCarry;
@@ -617,7 +697,11 @@ void ARampEncounter::StepWave(float Seconds)
 {
     auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0));
     Mission.Advance(Seconds, !bDrill && AtScanner(Pilot));
-    if (Mission.StationAt) Mission.Ore.Advance(Seconds);
+    if (Mission.StationAt)
+    {
+        if (!Mission.Powered()) Mission.UnpoweredSeconds += Seconds;
+        Mission.Ore.Advance(Seconds,Mission.Powered());
+    }
     else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 && Outpost->Clear(Mission.OutpostSite))
     {
         Mission.StationAt = Mission.Time;
@@ -707,6 +791,7 @@ void ARampEncounter::StepWave(float Seconds)
 
 void ARampEncounter::RecordResult(int32 PilotHits)
 {
+    Draft = {};
     FRampResult& Wave = Result.Emplace();
     Wave.Mission = Mission;
     Wave.Outcome = Phase;
@@ -730,6 +815,11 @@ void ARampEncounter::Tick(float DeltaSeconds)
     if (bWallMode) UpdatePreview();
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
+        if (IsRouting())
+        {
+            if (Pilot->IsOverview()) UpdatePoleCursor();
+            else Draft = {};
+        }
         Pilot->UpdateControls(*this, DeltaSeconds);
     }
     AnimationTime += DeltaSeconds;
@@ -758,7 +848,9 @@ void ARampEncounter::Tick(float DeltaSeconds)
     UpdateDrone(DeltaSeconds);
     if (Mission.StationAt)
     {
-        Outpost->UpdateProduction(Mission.Ore);
+        if (Mission.Powered())
+            Cable->UpdateFlow(Mission.Power,Mission.Time-Mission.StationAt-Mission.UnpoweredSeconds);
+        Outpost->UpdateProduction(Mission.Ore,Mission.Powered());
         Conveyor->Present(Mission.Ore.Belt);
         Smelter->Present(Mission.Ore.Smelter);
     }

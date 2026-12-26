@@ -23,7 +23,7 @@ public:
     void Deploy(int32 Index, FVector Origin);
     void Print(double Progress);
     void Activate();
-    void UpdateProduction(const FOreProduction& Ore);
+    void UpdateProduction(const FOreProduction& Ore, bool bPowered);
     bool IsOnline() const;
 
 private:
@@ -43,6 +43,7 @@ private:
     TObjectPtr<UPointLightComponent> WorkLight;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Containers;
+    bool bWasPowered = false;
     int32 ShownStock = INDEX_NONE;
     UPROPERTY()
     TObjectPtr<UPointLightComponent> Beacon;

@@ -213,20 +213,22 @@ void AOreOutpost::Activate()
     Drone->SetActorHiddenInGame(true);
 }
 
-void AOreOutpost::UpdateProduction(const FOreProduction& Ore)
+void AOreOutpost::UpdateProduction(const FOreProduction& Ore, bool bPowered)
 {
-    if (ShownStock != Ore.Stored)
+    if (ShownStock != Ore.Stored || bWasPowered != bPowered)
     {
+        bWasPowered = bPowered;
         ShownStock = Ore.Stored;
         for (int32 I=0; I<Containers.Num(); ++I)
             Containers[Containers.Num()-1-I]->SetVisibility(I<ShownStock,true);
-        Beacon->SetLightColor(Ore.Full() ? FLinearColor(1.f,.32f,.03f) : FLinearColor(.04f,.78f,1.f));
+        Beacon->SetLightColor(!bPowered ? FLinearColor(1.f,.025f,.01f) :
+            Ore.Full() ? FLinearColor(1.f,.32f,.03f) : FLinearColor(.04f,.78f,1.f));
     }
     const double Phase = Ore.Progress();
     const double Stroke = .5 - .5*FMath::Cos(2.*UE_DOUBLE_PI*Phase);
     Carriage->SetRelativeLocation({0,0,75.-145.*Stroke});
     Spindle->SetRelativeRotation({0,Phase*1440.,0});
-    WorkLight->SetIntensity(Ore.Full() ? 0.f : 600.f + 3200.f*Stroke);
+    WorkLight->SetIntensity(!bPowered || Ore.Full() ? 0.f : 600.f + 3200.f*Stroke);
 }
 
 bool AOreOutpost::IsOnline() const
