@@ -75,10 +75,15 @@ namespace
                     Pilot->TestAimPoint = FVector(-500,-2700,0);
                     Press(EKeys::M);
                 }
-                else if (Setup == 1) Press(EKeys::LeftMouseButton);
+                else if (Setup == 1)
+                {
+                    Start = World->GetTimeSeconds();
+                    Press(EKeys::LeftMouseButton);
+                }
                 else
                 {
                     Pilot->TestAimPoint.Reset();
+                    if (Trial->GetOrder().IsSet() && World->GetTimeSeconds()-Start < 10.f) return false;
                     if (!Trial->UsesDetour()) { Test.AddError(TEXT("Wall failed to divert wave")); return true; }
                 }
                 ++Setup;

@@ -60,7 +60,7 @@ void ARampHUD::DrawHUD()
     if (!Trial->IsDrill()) DrawMission(*Trial, Scale, FontScale);
     if (bPlanning)
     {
-        if (Trial->IsPlanningWall()) DrawWallPlan(*Trial, Scale, FontScale);
+        if (Trial->IsPlanningWall() && !Trial->GetOrder().IsSet()) DrawWallPlan(*Trial, Scale, FontScale);
         else DrawPlan(*Trial, Scale, FontScale);
     }
     else
@@ -125,6 +125,30 @@ void ARampHUD::DrawHUD()
                      Muted, 39*Scale, (154+31*Count)*Scale, Font, FontScale*.94f);
         }
     }
+    if (Trial->GetOrder().IsSet())
+    {
+        const auto& Job = Trial->GetOrder().GetValue();
+        const float Top = bPlanning ? 432.f : 260.f;
+        const float Progress = FMath::Min(.99, Job.Elapsed/(FWallOrder::Travel+FWallOrder::Print));
+        DrawRect(Panel,22*Scale,Top*Scale,344*Scale,76*Scale);
+        DrawRect(Amber,22*Scale,Top*Scale,3*Scale,76*Scale);
+        const TCHAR* Stage = Job.Elapsed < FWallOrder::Travel ? TEXT("ANFLUG") :
+            Job.Progress() < 1.f ? TEXT("DRUCK") : Job.bWaitingForRunner ? TEXT("LÄUFER PASSIERT") : TEXT("PLATZ BELEGT");
+        DrawText(FString::Printf(TEXT("BAUDROHNE    /    %s"), Stage), Amber,
+                 41*Scale,(Top+10)*Scale,Font,FontScale);
+        DrawRect(Muted,41*Scale,(Top+37)*Scale,302*Scale,3*Scale);
+        DrawRect(Amber,41*Scale,(Top+37)*Scale,302*Scale*Progress,3*Scale);
+        DrawText(Trial->IsPlanningWall() ? TEXT("[RMT]   Auftrag abbrechen") :
+            Job.Plan.bDetour ? TEXT("Weg offen    ·    danach Ostweg") : TEXT("Direkter Weg bleibt offen"),
+            Text,41*Scale,(Top+48)*Scale,Font,FontScale);
+    }
+    else if (!bReady && Trial->UsesDetour())
+    {
+        const auto& M = Trial->GetMission();
+        DrawRect(Panel,22*Scale,260*Scale,305*Scale,37*Scale);
+        DrawText(FString::Printf(TEXT("Gestartet     %d direkt    ·    %d Ost"), M.Direct,M.East),
+                 Ice,39*Scale,270*Scale,Font,FontScale);
+    }
     FString Prompt = Phase == ERampPhase::Ready ? TEXT("[LEERTASTE]  Angriff starten") : TEXT("[R]  Zurücksetzen");
     if (bReady)
     {
@@ -134,9 +158,10 @@ void ARampHUD::DrawHUD()
         Prompt += Trial->IsDefenseEnabled() ? TEXT("      [T]  Türme aus") : TEXT("      [T]  Türme an");
         if (Trial->IsPlanningWall())
         {
-            Prompt = TEXT("[LMT]  Setzen      [Q]  Drehen      [RMT]  Entfernen      [M]  Zurück");
+            Prompt = Trial->GetOrder().IsSet() ? TEXT("[RMT]  Auftrag abbrechen      [M]  Zurück") :
+                TEXT("[LMT]  Bauen      [Q]  Drehen      [RMT]  Entfernen      [M]  Zurück");
         }
-        else Prompt += TEXT("      [M]  Mauer");
+        else Prompt += Trial->GetOrder().IsSet() ? TEXT("      [M]  Auftrag") : TEXT("      [M]  Mauer");
     }
     if (bControlling)
     {
@@ -208,6 +233,8 @@ void ARampHUD::DrawPlan(const ARampEncounter& Trial, float S, float FontScale)
     const bool bEmpty = !Trial.GetBuiltCount() && Hover == INDEX_NONE;
     TArray<FVector, TInlineAllocator<256>> Screen;
     for (const FRampSample& Sample : Samples) Screen.Add(Project(Sample.Aim));
+    const FVector Site = Trial.GetOrder().IsSet()
+        ? Project(Trial.GetActorTransform().TransformPosition(Trial.GetOrder()->Plan.Center())) : FVector::ZeroVector;
     // Draw the entire outline first. Neighbouring strokes are wider than
     // the distance between samples and would otherwise cover each other.
     for (bool bOutline : {true, false})
@@ -218,6 +245,12 @@ void ARampHUD::DrawPlan(const ARampEncounter& Trial, float S, float FontScale)
             if (!Count && J % 10 >= 5) continue;
             const auto& Prev = Screen[J-1];
             const auto& P = Screen[J];
+            // Let the printed layers and moving nozzles show through the route overlay.
+            if (Trial.GetOrder().IsSet() && FVector::DistSquared2D(P,Site) < FMath::Square(62.f*S))
+            {
+                if (!bOutline && J%6 < 3) DrawLine(Prev.X,Prev.Y,P.X,P.Y,Colors[Count],1.5f*S);
+                continue;
+            }
             DrawLine(Prev.X, Prev.Y, P.X, P.Y, bOutline ? Panel : (bEmpty ? Text : Colors[Count]),
                      (bOutline ? 8.f : 4.f) * S);
         }
@@ -252,11 +285,14 @@ void ARampHUD::DrawPlan(const ARampEncounter& Trial, float S, float FontScale)
         DrawText(Value, Color, X*S, Y*S, Font, FontScale*Size);
     };
     DrawRect(Panel, 22*S, 22*S, 344*S, 402*S);
-    DrawRect(Panel, 22*S, 432*S, 344*S, 69*S);
-    DrawRect(Amber, 22*S, 432*S, 3*S, 69*S);
-    Label(Trial.GetWall().IsSet() ? TEXT("[M]   Mauer versetzen") : TEXT("[M]   Mauer bauen"), 42, 444, Amber);
-    Label(Trial.UsesDetour() ? FString::Printf(TEXT("Ostweg    +%.1f s bis zum Tor"), Trial.GetDetourSeconds())
-                             : FString(TEXT("Direkter Weg zum Tor")), 42, 472, Text);
+    if (!Trial.GetOrder().IsSet())
+    {
+        DrawRect(Panel, 22*S, 432*S, 344*S, 69*S);
+        DrawRect(Amber, 22*S, 432*S, 3*S, 69*S);
+        Label(Trial.GetWall().IsSet() ? TEXT("[M]   Mauer versetzen") : TEXT("[M]   Mauer bauen"), 42, 444, Amber);
+        Label(Trial.UsesDetour() ? FString::Printf(TEXT("Ostweg    +%.1f s bis zum Tor"), Trial.GetDetourSeconds())
+                                 : FString(TEXT("Direkter Weg zum Tor")), 42, 472, Text);
+    }
     DrawRect(Ice, 22*S, 22*S, 3*S, 402*S);
     Label(TEXT("FEUERSTELLUNGEN"), 42, 40, Ice, 1.14f);
     Label(FString::Printf(TEXT("%d / %d"), Trial.GetBuiltCount(), ARampEncounter::Budget), 297, 40, Text, 1.14f);
@@ -401,7 +437,7 @@ void ARampHUD::DrawWallPlan(const ARampEncounter& Trial, float S, float FontScal
         DrawText(FString::Printf(TEXT("X %d    Y %d"),Ghost->Cell.X,Ghost->Cell.Y),
             Text,242*S,40*S,GEngine->GetMediumFont(),FontScale*.92f);
     Label(Trial.GetWall().IsSet() ? TEXT("Segment versetzen    ·    7 × 1 m") : TEXT("Segment setzen    ·    7 × 1 m"), 74, Text);
-    Label(TEXT("Bauplätze im 1-m-Raster"), 102, Muted);
+    Label(FString::Printf(TEXT("1-m-Raster    ·    Bauzeit %.1f s"), FWallOrder::Travel+FWallOrder::Print), 102, Muted);
     Label(!Ghost.IsSet() ? TEXT("Baufläche im Tal wählen") : bValid ? TEXT("PLATZ FREI") : TEXT("BAU GESPERRT"), 136, Tint);
     DrawRect(Muted,41*S,170*S,312*S,S);
     Label(bValid ? TEXT("WEG NACH DEM BAU") : TEXT("AKTUELLER WEG"), 188, Muted);
@@ -451,7 +487,8 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(FString::FromInt(Wave.PilotHits), X, 250, Tint);
         Label(FString::FromInt(Wave.CoreHealth), X, 275, Wave.CoreHealth ? Ice : Alarm);
         Label(Time(M.Time), X, 300, Tint);
-        if (bWalls) Label(!Wave.bWall ? TEXT("Keine") : Wave.bDetour ? TEXT("Umweg") : TEXT("Weg frei"), X, 325, Tint);
+        if (bWalls) Label(Wave.bDetour ? FString::Printf(TEXT("%d/%d Ost"), M.East, M.Direct+M.East)
+                          : FString(Wave.bWall ? TEXT("Weg frei") : TEXT("Keine")), X, 325, Tint);
     };
     Column(Trial.GetResult().GetValue(), 169, true);
     if (Previous.IsSet()) Column(Previous.GetValue(), 282, false);

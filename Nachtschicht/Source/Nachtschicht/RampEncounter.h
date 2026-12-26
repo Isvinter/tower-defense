@@ -6,6 +6,7 @@
 
 class AAlienRunner;
 class AAutocannon;
+class AConstructionDrone;
 class UBoxComponent;
 class UPointLightComponent;
 class USplineComponent;
@@ -55,6 +56,8 @@ struct FRampMission
     int32 GateBreaker = 0;
     double FirstAtCore = 0.;
     int32 AtCore = 0;
+    int32 Direct = 0;
+    int32 East = 0;
     bool HasSample() const { return Scan >= Duration; }
     void Advance(double Seconds, bool bInRange);
     ERampPhase Resolve(ERampPhase Combat, bool bCoreIntact, bool bCleared, bool bDrill) const;
@@ -85,6 +88,17 @@ struct FWallPlan
     FVector Extent() const { return bAlong ? FVector(50,350,130) : FVector(350,50,130); }
 };
 
+struct FWallOrder
+{
+    static constexpr double Travel = 1.8;
+    static constexpr double Print = 3.7;
+    FWallPlan Plan;
+    double Elapsed = 0.;
+    float Clearance = 0.f;
+    bool bWaitingForRunner = false;
+    float Progress() const { return FMath::Clamp((Elapsed-Travel)/Print, 0., 1.); }
+};
+
 USTRUCT()
 struct FRampRunner
 {
@@ -98,6 +112,7 @@ struct FRampRunner
     float WalkBlend = 0.f;
     float ImpactAge = 1.f;
     float DeadTime = 0.f;
+    bool bDetour = false;
 };
 
 UCLASS()
@@ -138,6 +153,7 @@ public:
     bool UsesDetour() const { return BuiltWall.IsSet() && BuiltWall->bDetour; }
     bool IsPlanningWall() const { return bWallMode; }
     const TOptional<FWallPlan>& GetWall() const { return BuiltWall; }
+    const TOptional<FWallOrder>& GetOrder() const { return Order; }
     const TOptional<FWallPlan>& GetPreview() const { return Preview; }
     const TArray<FVector>& GetBuildGrid() const { return Grid; }
     bool CanBuild() const { return bWallMode && Preview.IsSet() && bValidCell; }
@@ -156,6 +172,10 @@ private:
     void ToggleTurrets();
     void ChooseSite(FKey Key);
     void RefreshPlan();
+    void RefreshCoverage();
+    void AdvanceOrder(float Seconds);
+    void CancelOrder();
+    void UpdateDrone(float Seconds);
     void CreateWall();
     void ToggleWallMode();
     void CloseWallMode();
@@ -169,6 +189,7 @@ private:
     void OpenPlan();
     void Strike(FRampTarget& Target, FRampRunner& Runner);
     void PrepareWave();
+    void LaunchRunner();
     void StepWave(float Seconds);
     void RecordResult(int32 PilotHits);
     void MoveRunner(FRampRunner& Runner, float Seconds, float Limit);
@@ -186,6 +207,9 @@ private:
     TObjectPtr<UBoxComponent> Wall;
 
     TOptional<FWallPlan> BuiltWall;
+    TOptional<FWallOrder> Order;
+    UPROPERTY(Transient)
+    TObjectPtr<AConstructionDrone> Drone;
     TOptional<FWallPlan> Preview;
     TArray<FVector> Grid;
     bool bWallMode = false;
@@ -229,6 +253,7 @@ private:
     TOptional<FRampResult> Result;
     TOptional<FRampResult> PreviousResult;
     double WaveRemainder = 0.;
+    double NextLaunch = 0.;
     int32 Launched = 0;
     int32 Killed = 0;
     int32 Lead = 0;
@@ -251,7 +276,6 @@ private:
     TArray<TObjectPtr<UStaticMeshComponent>> Fragments;
 
     ERampPhase Phase = ERampPhase::Ready;
-    float GateStop = 0.f;
     float AnimationTime = 0.f;
     float ImpactAge = 1.f;
     bool bShattered = false;

@@ -1,5 +1,7 @@
 #include "RampEncounter.h"
 
+#include "AlienRunner.h"
+#include "ConstructionDrone.h"
 #include "NachtschichtPilot.h"
 #include "Components/BoxComponent.h"
 #include "Components/SplineComponent.h"
@@ -14,18 +16,21 @@ namespace
 {
     // Both approaches are linear between the designer's waypoints. Expand the
     // footprint by the runner's half-width so a grazing route is not traversable.
-    bool IntersectsPath(const USplineComponent& Path, const FWallPlan& Plan)
+    float ExitDistance(const USplineComponent& Path, const FWallPlan& Plan)
     {
         const FVector Margin = Plan.Extent() + FVector(120,120,0);
         const FBox Bounds(Plan.Center()-Margin, Plan.Center()+Margin);
-        FVector A = Path.GetLocationAtSplinePoint(0, ESplineCoordinateSpace::Local);
-        for (int32 I = 1; I < Path.GetNumberOfSplinePoints(); ++I)
+        // Trace backwards to find the last point a runner must pass before closing.
+        for (int32 I = Path.GetNumberOfSplinePoints()-1; I > 0; --I)
         {
+            const FVector A = Path.GetLocationAtSplinePoint(I-1, ESplineCoordinateSpace::Local);
             const FVector B = Path.GetLocationAtSplinePoint(I, ESplineCoordinateSpace::Local);
-            if (FMath::LineBoxIntersection(Bounds, A, B, B-A)) return true;
-            A = B;
+            FVector Hit, Normal;
+            float Time;
+            if (FMath::LineExtentBoxIntersection(Bounds,B,A,FVector::ZeroVector,Hit,Normal,Time))
+                return Path.GetDistanceAlongSplineAtSplinePoint(I) - Time * FVector::Distance(A,B);
         }
-        return false;
+        return 0.f;
     }
 }
 
@@ -119,6 +124,7 @@ void ARampEncounter::ToggleWallMode()
     OpenPlan();
     PlanHint.Reset();
     bWallMode = true;
+    if (Order.IsSet()) return;
     bAlong = BuiltWall.IsSet() && BuiltWall->bAlong;
     RebuildGrid();
     UpdatePreview();
@@ -133,7 +139,7 @@ void ARampEncounter::CloseWallMode()
 
 void ARampEncounter::RotateWall()
 {
-    if (!bWallMode) return;
+    if (!bWallMode || Order.IsSet()) return;
     bAlong = !bAlong;
     RebuildGrid();
     UpdatePreview();
@@ -146,6 +152,7 @@ void ARampEncounter::UpdatePreview()
     auto* PC = GetWorld()->GetFirstPlayerController();
     auto* Pilot = PC ? Cast<ANachtschichtPilot>(PC->GetPawn()) : nullptr;
     if (!Pilot || !Pilot->IsOverview()) { CloseWallMode(); return; }
+    if (Order.IsSet()) return;
 
     FVector Origin, Ray;
 #if WITH_DEV_AUTOMATION_TESTS
@@ -166,8 +173,8 @@ void ARampEncounter::UpdatePreview()
     FWallPlan& Plan = Preview.Emplace();
     Plan.Cell = FIntVector(FMath::RoundToInt(Local.X/100.), FMath::RoundToInt(Local.Y/100.), 0);
     Plan.bAlong = bAlong;
-    Plan.bDetour = IntersectsPath(*Route, Plan);
-    bValidCell = FreeCell(Plan) && (!Plan.bDetour || !IntersectsPath(*Bypass, Plan));
+    Plan.bDetour = ExitDistance(*Route, Plan) > 0.f;
+    bValidCell = FreeCell(Plan) && (!Plan.bDetour || ExitDistance(*Bypass, Plan) == 0.f);
 }
 
 void ARampEncounter::PlaceWall()
@@ -175,20 +182,69 @@ void ARampEncounter::PlaceWall()
     if (!bWallMode || Phase != ERampPhase::Ready) return;
     UpdatePreview();
     if (!CanBuild()) return;
-    BuiltWall = Preview;
-    Wall->SetRelativeLocationAndRotation(BuiltWall->Center(), FRotator(0,bAlong ? 90 : 0,0));
-    Wall->SetVisibility(true, true);
-    Wall->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    if (!Drone) Drone = GetWorld()->SpawnActor<AConstructionDrone>();
+    if (!Drone) return;
+    FWallOrder& Job = Order.Emplace();
+    Job.Plan = Preview.GetValue();
+    // The path check accounts for width. Leave another 80 cm for the longer abdomen.
+    Job.Clearance = ExitDistance(*Route, Job.Plan) + 80.f;
+    Drone->Dispatch(GetActorTransform(), Job.Plan);
+    BuiltWall.Reset();
+    Wall->SetVisibility(false, true);
+    Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     CloseWallMode();
-    RefreshPlan();
+    RefreshCoverage();
 }
 
 void ARampEncounter::RemoveWall()
 {
     if (!bWallMode || Phase != ERampPhase::Ready) return;
+    CancelOrder();
     BuiltWall.Reset();
     Wall->SetVisibility(false, true);
     Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     CloseWallMode();
-    RefreshPlan();
+    RefreshCoverage();
+}
+
+void ARampEncounter::CancelOrder()
+{
+    Order.Reset();
+    if (Drone) Drone->SetActorHiddenInGame(true);
+}
+
+void ARampEncounter::AdvanceOrder(float Seconds)
+{
+    if (!Order.IsSet()) return;
+    FWallOrder& Job = Order.GetValue();
+    Job.Elapsed += Seconds;
+    if (Job.Elapsed < FWallOrder::Travel + FWallOrder::Print) return;
+
+    Job.bWaitingForRunner = false;
+    if (!FreeCell(Job.Plan)) return;
+    for (int32 I = 0; I < Launched && Job.Plan.bDetour; ++I)
+    {
+        const auto& R = Runners[I];
+        if (R.Actor->IsAlive() && !R.bDetour && R.Distance <= Job.Clearance)
+        {
+            Job.bWaitingForRunner = true;
+            return;
+        }
+    }
+
+    BuiltWall = Job.Plan;
+    Wall->SetRelativeLocationAndRotation(Job.Plan.Center(), FRotator(0,Job.Plan.bAlong ? 90 : 0,0));
+    Wall->SetVisibility(true, true);
+    Wall->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Drone->Finish();
+    Order.Reset();
+    CloseWallMode();
+    RefreshCoverage();
+}
+
+void ARampEncounter::UpdateDrone(float Seconds)
+{
+    if (!Drone || Drone->IsHidden()) return;
+    if (Order.IsSet()) Drone->Build(Order.GetValue());
+    else Drone->Return(Seconds);
 }
