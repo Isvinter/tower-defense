@@ -348,6 +348,59 @@ Der Umweg hilft A+C und schadet A+D. In A+C landet der Turm im Tal drei zusätzl
   -UseFixedTimeStep -fps=60 -WallScreenshots -ExecCmds="Automation RunTests Nachtschicht.Wall;Quit"
 ```
 
+<a id="baudrohne"></a>
+
+### Bauauftrag und Baudrohne · Schritt 2b
+
+**Versuch.** Wie viel von einer Welle erreicht noch den Direktweg, wenn der Spieler den Angriff gleich nach dem Bauauftrag startet? Die Vergleichsposition bleibt bei X −5, Y −27, quer zum Direktweg. Die Türme A+C bleiben für diesen Versuch ausgeschaltet.
+
+| Start der Welle | Erster Läufer | Weitere Läufer |
+|---|---|---|
+| Sofort nach dem Klick | Passiert die Baustelle und durchbricht das Tor nach 16,87 s | Der zweite kommt ebenfalls durch. Ab dem dritten nehmen alle den Ostweg. |
+| Nach Fertigstellung | Erreicht das Tor über den Ostweg nach rund 17,6 s | Alle nehmen den Ostweg. |
+
+**Bauablauf.** Der [Bauauftrag](Nachtschicht/Source/Nachtschicht/RampWall.cpp) reserviert das einzige Segment. Die [Drohne](Nachtschicht/Source/Nachtschicht/ConstructionDrone.cpp) fliegt in 1,8 s vom Kern zum markierten Fundament, klappt die Druckarme aus und zieht in 3,7 s sechs Bahnen. Erst beim blauen Lichtimpuls erhält die Mauer Kollision und sperrt auch Schüsse. Die Schussfelder werden neu berechnet. Laufende Salven und Ladepausen der Türme bleiben erhalten. Die Drohne fliegt selbstständig zurück. Die Planung verbraucht keine Missionszeit.
+
+**Freigabe.** Beide Wege trennen sich direkt am Start. Die [Angriffssteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) legt die Route jeweils beim Loslaufen fest. Hat sich ein lebender Läufer bereits für den Direktweg entschieden, wartet die Drohne, bis er die Baustelle samt Sicherheitsabstand passiert hat. Währenddessen wartet der nächste fällige Läufer am Start. Danach gilt wieder der normale Abstand von drei Sekunden. Steht der Pilot im Fundament, bleibt die Baustelle offen und die Gegner laufen weiter. Am gemeinsamen Tor zählt für den Abstand zwischen zwei Läufern die verbleibende Strecke zum Kern.
+
+**Bedienung.** Vor dem Angriff bricht **M** gefolgt von **Rechtsklick** den Auftrag ab. Beim Versetzen wird die bisherige Mauer sofort entfernt. **R** verwirft angefangene Aufträge und erhält fertige Segmente. Weitere Aufträge, Materialverbrauch und Angriffe auf die Baustelle sind noch offen.
+
+**Prüfung.** [Wall.Construction und Wall.Detour](Nachtschicht/Source/Nachtschicht/Tests/WallTest.cpp) prüfen Reservierung, Abbruch, Neustart, belegtes Fundament, offene Schusslinien und die Wegwahl vor und nach Fertigstellung. Beim Sofortstart wurde die Mauer nach rund 6,8 s Wellenzeit freigegeben. Bis zum Verlust des Kerns starteten zwei Läufer direkt und sechs über den Ostweg. Bei 30, 60 und 120 simulierten Bildern pro Sekunde blieben Verteilung und Torbruch gleich. Die beiden Vergleichsreihen aus 2a gelten weiterhin für das freie Tal und die vor dem Start fertiggestellte Mauer.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-2b/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -WallScreenshots -ExecCmds="Automation RunTests Nachtschicht.Wall;Quit"
+```
+
+<a id="blockade"></a>
+
+### Blockade und Durchbruch · Schritt 2c
+
+**Versuch.** Wann nehmen die Läufer den längeren Weg und welche Mauer greifen sie zuerst an? Für die Vergleichsläufe stehen A+C mit abgeschalteten Geschützen auf der Rampe. Der Pilot schießt nicht. Vor dem Start sind alle Aufträge abgeschlossen. Die Zeitwerte messen den Fall des oberen Tors ab Wellenstart.
+
+| Baufolge auf dem Raster | Weg | Zerstörte Talabschnitte in Reihenfolge | Tor fällt nach |
+|---|---|---|---:|
+| 1 bei (−5, −27), 2 bei (15, −27) | Direkt | 1 | 22,37 s |
+| Zusätzlich 3 bei (−5, −32) | Osten | 2 | 27,48 s |
+| Zusätzlich 4 bei (15, −32) | Direkt | 3, dann 1 | 27,87 s |
+
+Der dritte Bau verlängert die Zeit bis zum Torbruch um 5,11 Sekunden, weil der Angriff in den Osten wechselt. Der vierte Bau bringt nur noch 0,39 Sekunden. Mit aktiven Türmen könnte sich die vierte Mauer trotzdem lohnen, wenn die neue Route besser unter Feuer liegt.
+
+**Wegwahl.** Ein offener Weg hat Vorrang. Sind beide Wege versperrt, vergleicht die [Bauplanung](Nachtschicht/Source/Nachtschicht/RampWall.cpp) die Laufzeit plus die Zahl der noch nötigen Bisse auf jedem Weg. Bei Gleichstand gewinnt der Direktweg. Ein [Segment](Nachtschicht/Source/Nachtschicht/ValleyWall.cpp) hat zunächst 100 Strukturpunkte. Fünf Bisse zu je 20 Schaden kosten zusammen 5,5 Sekunden. Das rote Kreuz in der Bauvorschau markiert den ersten Kontakt auf der gewählten Strecke. Turmfeuer und Wartezeiten hinter anderen Läufern bleiben bei der Schätzung außen vor.
+
+**Im Kampf.** Die [Angriffssteuerung](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) wählt den Weg bei jedem Start. Ein Läufer beißt die erste intakte Mauer vor sich. Der nächste wartet mit 4,05 m Abstand. Bei null Strukturpunkten verschwinden Verkleidung und Kollision gemeinsam. Die Läufer rücken sofort in die Lücke vor. Die neue Schussfeldberechnung lässt die Ladezustände der Geschütze unangetastet. Schon gestartete Läufer behalten ihre Route. Auch der Ostweg kann jetzt während einer Welle geschlossen werden. Ein fälliger Start wartet bei Bedarf auf genügend Platz, damit niemand beim Wechsel auf die kürzere Strecke zurückspringt.
+
+**Bedienung.** Die Drohne baut bis zu vier Segmente nacheinander. Linksklick fügt im Baumodus ein Segment hinzu. Rechtsklick entfernt die Mauer unter dem Mauszeiger oder bricht einen laufenden Auftrag ab. **R** stellt die fertigen Segmente samt voller Struktur wieder her. Der Wiederaufbau durch die Drohne während des Spiels gehört zu 2d.
+
+**Prüfung.** [Wall.Blockade](Nachtschicht/Source/Nachtschicht/Tests/BlockadeTest.cpp) prüft die drei Aufstellungen, die späte Sperrung des Ostwegs, die Vorschau, die Zielreihenfolge, die Kollision für Bewegung und Schüsse, den Neustart und das gezielte Entfernen. Die gemessenen Zeiten stimmen bei 30, 60 und 120 simulierten Bildern pro Sekunde überein. Die Aufnahmen `BlockadePlan`, `BlockadeAttack` und `BlockadeBreach` landen unter `Linux/Nachtschicht/Saved/Screenshots/Linux` im Paket.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-2c/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -WallScreenshots -forcelogflush -ExecCmds="Automation RunTests Nachtschicht.Wall;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |
