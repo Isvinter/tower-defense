@@ -97,6 +97,44 @@ ABaseSmelter::ABaseSmelter()
     for (int32 I=0; I<14; ++I)
         Sparks.Add(Part(TEXT("Spark")+FString::FromInt(I),Base,{}, {32,8,8},Ember.Object));
 
+    // A compact press on the core side of the foundry. Six marker clips
+    // show the stock in tens without spawning individual projectiles.
+    auto* Press = CreateDefaultSubobject<UBoxComponent>(TEXT("Workshop"));
+    Press->SetupAttachment(Base);
+    Press->SetRelativeLocation({-490,48,140});
+    Press->InitBoxExtent({175,165,140});
+    Press->SetCollisionResponseToAllChannels(ECR_Block);
+    Press->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
+    Press->SetGenerateOverlapEvents(false);
+    Part(TEXT("Plinth"),Press,{0,0,-103},{350,330,74},Dark.Object);
+    Part(TEXT("Table"),Press,{0,0,-58},{332,312,30},Steel.Object);
+    Part(TEXT("Anvil"),Press,{0,-50,-27},{171,145,32},Dark.Object);
+    for (int32 Side : {-1,1})
+    {
+        const FString Id = FString::FromInt(Side);
+        Part(TEXT("Upright")+Id,Press,{128.*Side,-50,45},{54,115,192},Dark.Object);
+        Part(TEXT("Mark")+Id,Press,{128.*Side,-50,52},{58,120,56},Stripe.Object);
+    }
+    Part(TEXT("Crosshead"),Press,{0,-50,156},{320,156,56},Armor.Object);
+    Part(TEXT("Motor"),Press,{0,-50,193},{146,120,33},Dark.Object);
+    Ram = CreateDefaultSubobject<USceneComponent>(TEXT("Plunger"));
+    Ram->SetupAttachment(Press);
+    Ram->SetRelativeLocation({0,-50,86});
+    Part(TEXT("Ram"),Ram,{0,0,0},{155,125,32},Stripe.Object);
+    Part(TEXT("Shaft"),Ram,{0,0,54},{52,52,111},Steel.Object,true);
+    Blank = Part(TEXT("Blank"),Press,{0,-50,7},{113,82,36},Ember.Object);
+    Part(TEXT("AmmoTray"),Press,{0,98,-30},{307,95,28},Dark.Object);
+    for (int32 I=0; I<6; ++I)
+    {
+        const FString Id = FString::FromInt(I);
+        auto* Clip = CreateDefaultSubobject<USceneComponent>(*(TEXT("Clip")+Id));
+        Clip->SetupAttachment(Press);
+        Clip->SetRelativeLocation({(I-2.5)*47.,98,1});
+        Part(TEXT("Box")+Id,Clip,{0,0,7},{40,76,45},Stripe.Object);
+        Part(TEXT("Latch")+Id,Clip,{0,0,34},{41,36,14},Ice.Object);
+        Clips.Add(Clip);
+    }
+
     Part(TEXT("CoolingBed"),Base,{125,147,78},{258,102,38},Dark.Object);
     for (int32 I=0; I<6; ++I)
     {
@@ -116,15 +154,29 @@ void ABaseSmelter::ResetPlant(bool bEnabled)
     SetActorEnableCollision(bEnabled);
     ShownIngots = INDEX_NONE;
     LastRemaining = -1.;
-    Present(FAlloySmelter{});
+    ShownRounds = INDEX_NONE;
+    Present(FOreProduction{});
 }
 
-void ABaseSmelter::Present(const FAlloySmelter& Batch)
+void ABaseSmelter::Present(const FOreProduction& Ore)
 {
-    if (ShownIngots != Batch.Ingots)
+    const auto& Press = Ore.Workshop;
+    const auto& Batch = Ore.Smelter;
+    if (ShownIngots != Ore.FreeIngots())
     {
-        for (int32 I=0; I<Rack.Num(); ++I) Rack[I]->SetVisibility(I<Batch.Ingots,true);
-        ShownIngots = Batch.Ingots;
+        ShownIngots = Ore.FreeIngots();
+        for (int32 I=0; I<Rack.Num(); ++I) Rack[I]->SetVisibility(I<ShownIngots,true);
+    }
+    if (ShownRounds != Press.Stock)
+    {
+        ShownRounds = Press.Stock;
+        for (int32 I=0; I<Clips.Num(); ++I) Clips[I]->SetVisibility(I*10<ShownRounds,true);
+    }
+    if (Press.Active() || Blank->IsVisible())
+    {
+        Blank->SetVisibility(Press.Active());
+        const double Stroke = .5-.5*FMath::Cos(6.*UE_DOUBLE_PI*Press.Progress());
+        Ram->SetRelativeLocation({0,-50,86.-45.*Stroke});
     }
     if (Batch.Remaining == LastRemaining) return;
     LastRemaining = Batch.Remaining;

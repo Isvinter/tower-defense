@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "StandardAmmo.h"
 
 // Arrival times run on the belt's own clock. Stopping it freezes both freight
 // and loader spacing. The drill and the pilot can still use the same buffer.
@@ -76,6 +77,8 @@ struct FOreProduction
     double Elapsed = 0.;
     FOreBelt Belt;
     FAlloySmelter Smelter;
+    FAmmoWorkshop Workshop;
+    int32 FreeIngots() const { return Smelter.Ingots-Workshop.Committed(); }
 
     bool Full() const { return Stored == Capacity; }
     double Progress() const { return Elapsed / Cycle; }
@@ -89,6 +92,9 @@ struct FOreProduction
         {
             const bool bDrilling = bPowered && !Full();
             double Step = bDrilling ? FMath::Min(Seconds, Cycle-Elapsed) : Seconds;
+            // The press can start only once the pour is complete.
+            Workshop.Start(Smelter.Ingots);
+            if (Smelter.Active()) Step = FMath::Min(Step,Smelter.Remaining);
             if (Belt.Running())
             {
                 if (!Belt.Arrivals.IsEmpty())
@@ -98,7 +104,9 @@ struct FOreProduction
                 Belt.Clock += Step;
             }
             Seconds -= Step;
+            Workshop.Advance(Step);
             Smelter.Advance(Step);
+            Workshop.Start(Smelter.Ingots);
             if (bDrilling)
             {
                 Elapsed += Step;

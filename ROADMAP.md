@@ -2,9 +2,21 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Der Bohrer braucht jetzt eine Stromleitung. Du kannst direkt über die Schlucht gehen oder Masten auf dem Steg setzen. [Leitung und Testzeiten](TDD.md#stromleitung) · [Schmelze](TDD.md#schmelze) · [Förderband](TDD.md#foerderband) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Aus Erz wird jetzt Standardmunition. Die Presse neben der Schmelze verarbeitet einen Barren zu 60 Schuss, die Türme melden sich ab halbem Magazin. [Munition und Vergleich](TDD.md#standardmunition) · [Stromleitung](TDD.md#stromleitung) · [Schmelze](TDD.md#schmelze) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3e Stromleitung zum Außenposten**
+**Spieltest · 3f Standardmunition**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3f/Linux/Nachtschicht.sh
+```
+
+1. **1** und **2** für A+B. Am Start mit **E** das Baupaket aufnehmen. **N** wechselt vor dem Start zwischen 96 Schuss je Turm und dem knappen Vorrat von 72. Für den Vergleich 72 wählen.
+2. **Leertaste** drücken, mit **S+D** bis zum Knick laufen und mit **W+D** über den Steg zum Messmast. Nach drei Sekunden im Kreis mit **E** am Erzfeld bauen.
+3. **Ohne Nachschub** den Strom abgeschaltet lassen und mit **B** die Übersicht öffnen. Die Magazine links beobachten. Ohne Eingriff gehen den Türmen vor dem letzten Angriff die Patronen aus.
+4. **Mit Nachschub** per **R** und **Leertaste** neu starten. Baupaket, Plätze und Startmunition bleiben ausgewählt. Wieder am Erzfeld bauen, dann gleich nach Fertigstellung **L** und **Enter** drücken. Die Schmelze gibt den ersten Barren direkt an die Presse weiter. Links siehst du die Liefermengen pro Turm, rechts am Ende die beiden Versuche im Vergleich.
+5. Als Gegenprobe mit **R** und **N** auf volle Magazine zurückschalten. Damit schafft A+B die normale Welle auch ohne Erzlieferung, wenn der Pilot den Stationskern rechtzeitig errichtet.
+
+**Früherer Spieltest · 3e Stromleitung zum Außenposten**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3e/Linux/Nachtschicht.sh
@@ -178,9 +190,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 3f Standardmunition**
+**Nächster Schritt · 3g Speichern und Laden**
 
-Die Werkstatt verarbeitet Legierungen zu Standardmunition und versorgt die Maschinenkanonen automatisch. Der erste Vergleich soll zeigen, ob die Startmagazine für eine normale Welle reichen und der Nachschub rechtzeitig eintrifft.
+Einen Spielstand mit Erz auf dem Band testen. Nach dem Laden sollen Trasse, Bohrfortschritt, Fracht, Schmelze, Werkstatt und Turmmagazine erhalten bleiben. Die nächste Kiste darf der Basis genau einmal gutgeschrieben werden.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -221,7 +233,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 3c · Automatische Lieferung | Die erste Kiste erreicht die Basis, während der Pilot weiterkämpft. |
 | ☑ | 3d · Schmelze und Legierungen | Aus zwei Erz entsteht in drei Sekunden ein Legierungsbarren. |
 | ☑ | 3e · Stromleitung | Die Leitung versorgt den Bohrer. Bei Stromausfall bleibt sein Fortschritt erhalten. |
-| ☐ | 3f · Standardmunition | Die erste Legierung führt zu automatischem Munitionsnachschub. |
+| ☑ | 3f · Standardmunition | Die erste Legierung führt zu automatischem Munitionsnachschub. |
+| ☐ | 3g · Speichern und Laden | Beim Laden mitten im Transport bleiben Fracht und alle Vorräte erhalten. |
 
 ## Danach
 

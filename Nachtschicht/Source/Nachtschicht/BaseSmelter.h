@@ -6,7 +6,7 @@
 
 class UPointLightComponent;
 class UStaticMeshComponent;
-struct FAlloySmelter;
+struct FOreProduction;
 
 // Visual feedback only. The mission owns the ore, batch timer and ingots.
 UCLASS()
@@ -17,7 +17,7 @@ class ABaseSmelter : public AActor
 public:
     ABaseSmelter();
     void ResetPlant(bool bEnabled);
-    void Present(const FAlloySmelter& Batch);
+    void Present(const FOreProduction& Ore);
 
 private:
     UPROPERTY()
@@ -34,6 +34,13 @@ private:
     TArray<TObjectPtr<UStaticMeshComponent>> Sparks;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Rack;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Ram;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Blank;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Clips;
+    int32 ShownRounds = INDEX_NONE;
     int32 ShownIngots = INDEX_NONE;
     double LastRemaining = -1.;
 };

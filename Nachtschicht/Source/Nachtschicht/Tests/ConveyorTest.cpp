@@ -51,7 +51,7 @@ namespace
     class FConveyorRun : public IAutomationLatentCommand
     {
         enum class EStep { Setup, Launch, Survey, Build, Connect, Depart, Pause, Resume, Receive,
-            Heat, Pour, Cast, WaitForOre, NextBatch, Result, Reset, Check, Done };
+            Heat, Pour, Cast, Pressing, WaitForOre, NextBatch, Result, Reset, Check, Done };
     public:
         explicit FConveyorRun(FAutomationTestBase& InTest) : Test(InTest) {}
 
@@ -196,6 +196,14 @@ namespace
                     !Furnace.Active() && FMath::IsNearlyEqual(M.Time-HeatingAt,Furnace.Duration,.04));
                 Test.AddInfo(FString::Printf(TEXT("Smelter site %d: started %.3f s, first ingot %.3f s"),
                     Site+1,HeatingAt,M.Time));
+                Test.TestTrue(TEXT("Press commits one bar"),Ore.Workshop.Active() && !Ore.FreeIngots());
+                if (Site) Test.TestTrue(TEXT("Inspect press at depot"),Pilot->ReturnToStart());
+                Step = EStep::Pressing;
+                break;
+            case EStep::Pressing:
+                if (Ore.Workshop.Progress()<.48) break;
+                Test.TestTrue(TEXT("No rounds before press completes"), !Ore.Workshop.Cases && !Ore.Workshop.Stock);
+                if (Site) Shot(TEXT("AmmoClose"));
                 Step = Site ? EStep::WaitForOre : EStep::Result;
                 break;
             case EStep::WaitForOre:

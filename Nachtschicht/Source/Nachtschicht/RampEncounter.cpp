@@ -133,6 +133,7 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
         InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
         InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ARampEncounter::ToggleConveyor);
+        InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ARampEncounter::ToggleLoad);
         InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ARampEncounter::ToggleRouting);
         InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &ARampEncounter::ConfirmCable);
         InputComponent->BindKey(EKeys::P, IE_Pressed, this, &ARampEncounter::TogglePower);
@@ -255,6 +256,7 @@ void ARampEncounter::StartAttack()
         return;
     }
     CloseWallMode();
+    for (int32 Site : Built) Mission.Magazines[Site].Rounds = Mission.StartingRounds();
     LaunchRunner();
     Phase = ERampPhase::Approach;
 }
@@ -473,6 +475,7 @@ void ARampEncounter::Interact()
     if (Phase == ERampPhase::Ready && Pilot->AtDepot())
     {
         Mission.bOutpost = !Mission.bOutpost;
+        Mission.bShortLoad = false;
         Pilot->CarryKit(Mission.bOutpost);
         Outpost->ResetSite(Mission.bOutpost);
         Smelter->ResetPlant(Mission.bOutpost);
@@ -494,6 +497,11 @@ void ARampEncounter::Interact()
 const AOreConveyor* ARampEncounter::GetConveyor() const
 {
     return Conveyor;
+}
+
+void ARampEncounter::ToggleLoad()
+{
+    if (Phase==ERampPhase::Ready && Mission.bOutpost) Mission.bShortLoad = !Mission.bShortLoad;
 }
 
 void ARampEncounter::ToggleConveyor()
@@ -580,8 +588,10 @@ void ARampEncounter::PrepareWave()
     Draft = {};
     if (Cable) Cable->SetActorHiddenInGame(true);
     const bool bCarry = !bDrill && Mission.bOutpost;
+    const bool bShortLoad = bCarry && Mission.bShortLoad;
     Mission = {};
     Mission.bOutpost = bCarry;
+    Mission.bShortLoad = bShortLoad;
     Outpost->ResetSite(bCarry);
     Smelter->ResetPlant(bCarry);
     if (Conveyor) Conveyor->SetActorHiddenInGame(true);
@@ -756,7 +766,14 @@ void ARampEncounter::StepWave(float Seconds)
     {
         AAutocannon* Gun = Turrets[Site];
         AAlienRunner* Target = Core.Health ? SelectTarget(*Gun) : nullptr;
-        Gun->UpdateWeapon(Seconds, Target);
+        Gun->UpdateWeapon(Seconds, Target, Mission.Magazines[Site]);
+    }
+
+    if (Mission.StationAt && bDefenseEnabled && Core.Health && Built.Num()==Budget)
+    {
+        auto& Ore = Mission.Ore;
+        Ore.Workshop.Supply(Mission.Magazines[Built[0]],Mission.Magazines[Built[1]],Mission.Time);
+        Ore.Workshop.Start(Ore.Smelter.Ingots);
     }
 
     Killed = 0;
@@ -843,7 +860,7 @@ void ARampEncounter::Tick(float DeltaSeconds)
     {
         if (Phase == ERampPhase::Ready) AdvanceOrder(DeltaSeconds);
         UpdatePoses(DeltaSeconds);
-        for (int32 Site : Built) Turrets[Site]->UpdateWeapon(DeltaSeconds, nullptr);
+        for (int32 Site : Built) Turrets[Site]->UpdateWeapon(DeltaSeconds, nullptr, Mission.Magazines[Site]);
     }
     UpdateDrone(DeltaSeconds);
     if (Mission.StationAt)
@@ -852,7 +869,7 @@ void ARampEncounter::Tick(float DeltaSeconds)
             Cable->UpdateFlow(Mission.Power,Mission.Time-Mission.StationAt-Mission.UnpoweredSeconds);
         Outpost->UpdateProduction(Mission.Ore,Mission.Powered());
         Conveyor->Present(Mission.Ore.Belt);
-        Smelter->Present(Mission.Ore.Smelter);
+        Smelter->Present(Mission.Ore);
     }
     else if (Mission.BuildStartedAt) Outpost->Print(Mission.BuildProgress());
 }

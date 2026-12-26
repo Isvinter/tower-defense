@@ -124,11 +124,21 @@ void ARampHUD::DrawHUD()
             case EFireControl::Obstructed: Weapon = TEXT("VERDECKT"); break;
             case EFireControl::Turning:    Weapon = TEXT("ZIELT"); break;
             case EFireControl::Firing:     Weapon = TEXT("FEUERT"); break;
+            case EFireControl::Empty:      Weapon = TEXT("LEER"); break;
             case EFireControl::Cooling:    Weapon = TEXT("LADEPAUSE"); break;
             }
             DrawText(FString::Printf(TEXT("TURM %c"), 'A' + Site), Text, 39*Scale, Top*Scale, Font, FontScale);
-            DrawText(Weapon, Turret->GetStatus() == EFireControl::Obstructed ? Amber : Ice,
-                     135*Scale, Top*Scale, Font, FontScale);
+            const auto& Mission = Trial->GetMission();
+            const auto& Mag = Mission.Magazines[Site];
+            const int32 Rounds = bReady ? Mission.StartingRounds() : Mag.Rounds;
+            const bool bLoaded = Mag.LastDelivery && Mission.Time-Mag.DeliveredAt<1.6 && Trial->IsRunning();
+            const FLinearColor AmmoColor = !Rounds ? Alarm : Rounds<=Mag.Capacity/4 ? Amber : Text;
+            if (bLoaded) Weapon = FString::Printf(TEXT("+%d SCHUSS"),Mag.LastDelivery);
+            DrawText(Weapon, !Rounds ? Alarm : Turret->GetStatus()==EFireControl::Obstructed ? Amber : Ice,
+                     122*Scale, Top*Scale, Font, FontScale);
+            DrawText(FString::Printf(TEXT("%d / %d"),Rounds,Mag.Capacity),AmmoColor,244*Scale,Top*Scale,Font,FontScale);
+            DrawRect(Panel,244*Scale,(Top+20)*Scale,58*Scale,3*Scale);
+            DrawRect(bLoaded ? Ice : AmmoColor,244*Scale,(Top+20)*Scale,58*Scale*Rounds/Mag.Capacity,3*Scale);
         }
         if (!bReady && Pilot)
         {
@@ -544,7 +554,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     const bool bWalls = Trial.GetResult()->bWall || (Previous.IsSet() && Previous->bWall);
     const bool bStation = Trial.GetResult()->Mission.bOutpost || (Previous.IsSet() && Previous->Mission.bOutpost);
     const float StationRow = bWalls ? 350.f : 325.f;
-    const float Height = (StationRow - 14.f + (bStation ? 175.f : 0.f))*S;
+    const float Height = (StationRow - 14.f + (bStation ? 250.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
@@ -555,8 +565,11 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(TEXT("Auf dem Band"), 17, StationRow+50, Muted);
         Label(TEXT("Erz geliefert"), 17, StationRow+75, Muted);
         Label(TEXT("Frei / im Ofen"), 17, StationRow+100, Muted);
-        Label(TEXT("Legierung"), 17, StationRow+125, Text);
+        Label(TEXT("Barren gesamt"), 17, StationRow+125, Text);
         Label(TEXT("Ohne Strom"), 17, StationRow+150, Muted);
+        Label(TEXT("Start je Turm"), 17, StationRow+175, Muted);
+        Label(TEXT("Nachgeladen"), 17, StationRow+200, Text);
+        Label(TEXT("Reserve"), 17, StationRow+225, Muted);
     }
     DrawRect(Muted, Left+17*S, 63*S, Width-34*S, S);
     Label(TEXT("WELLE"), 17, 36, Text);
@@ -594,6 +607,12 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
             Label(FString::Printf(TEXT("%d / %d"),Furnace.Stock,Furnace.InProcess()), X, StationRow+100, Tint);
             Label(FString::Printf(TEXT("%d Barren"),Furnace.Ingots), X, StationRow+125, bCurrent ? Amber : Tint);
             Label(Time(M.UnpoweredSeconds), X, StationRow+150, Tint);
+        }
+        if (bStation && M.bOutpost)
+        {
+            Label(FString::Printf(TEXT("%d Schuss"),M.StartingRounds()), X, StationRow+175, Tint);
+            Label(FString::Printf(TEXT("%d Schuss"),M.Ore.Workshop.Issued()), X, StationRow+200, bCurrent ? Ice : Tint);
+            Label(FString::Printf(TEXT("%d Schuss"),M.Ore.Workshop.Stock), X, StationRow+225, Tint);
         }
         if (bWalls) Label(M.Breaches ? FString::Printf(TEXT("%d zerstört"), M.Breaches) : M.East ? FString::Printf(TEXT("%d/%d Ost"), M.East, M.Direct+M.East)
                           : FString(Wave.bWall ? TEXT("Weg frei") : TEXT("Keine")), X, 325, Tint);
@@ -688,7 +707,29 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
     DrawRect(FLinearColor(.08,.14,.18),Left+16*S,(Top+69)*S,288*S,7*S);
     const double Filled = Furnace.Active() ? Furnace.Progress() : double(Furnace.Stock)/Furnace.Cost;
     DrawRect(Furnace.Active() ? Amber : Ice,Left+16*S,(Top+69)*S,288*S*Filled,7*S);
-    LineText(FString::Printf(TEXT("Legierung   %d    ·    Erz frei   %d"),Furnace.Ingots,Furnace.Stock),91,Text);
+    LineText(FString::Printf(TEXT("Barren frei   %d    ·    Erz frei   %d"),Ore.FreeIngots(),Furnace.Stock),91,Text);
+
+    const auto& Press = Ore.Workshop;
+    const bool bWaiting = !Press.Stock && !Press.Active();
+    const FLinearColor Color = Press.Active() ? Amber : bWaiting ? Muted : Ice;
+    // Keep the drill and the outer foundation clear in the overview.
+    const bool bWallPanel = !Trial.GetWalls().IsEmpty() || Trial.GetOrder().IsSet();
+    const float AmmoX = bOverview ? 22*S : Left;
+    const float AmmoY = bOverview ? (Trial.HasBreaker() || Trial.AutoRebuild() ? 492.f :
+        bWallPanel ? 411.f : 260.f) : Top+136;
+    DrawRect(Panel,AmmoX,AmmoY*S,305*S,86*S);
+    DrawRect(Color,AmmoX,AmmoY*S,3*S,86*S);
+    DrawText(FString::Printf(TEXT("MUNITION    /    Reserve  %d von %d"),Press.Stock,Press.CaseSize),
+        Color,AmmoX+16*S,(AmmoY+11)*S,GEngine->GetMediumFont(),FontScale);
+    const FString Detail = Press.Active() ?
+        FString::Printf(TEXT("Presse    ·    +%d Schuss in %.1f s"),Press.CaseSize,Press.Remaining)
+            .Replace(TEXT("."),TEXT(",")) :
+        bWaiting && !Press.Issued() ? FString(TEXT("Wartet auf Legierung")) :
+        FString::Printf(TEXT("An Türme geliefert    ·    %d Schuss"),Press.Issued());
+    DrawText(Detail,Text,AmmoX+16*S,(AmmoY+39)*S,GEngine->GetMediumFont(),FontScale);
+    const double Fraction = Press.Active() ? Press.Progress() : double(Press.Stock)/Press.CaseSize;
+    DrawRect(FLinearColor(.08,.14,.18),AmmoX+16*S,(AmmoY+68)*S,273*S,6*S);
+    DrawRect(Color,AmmoX+16*S,(AmmoY+68)*S,273*S*Fraction,6*S);
 }
 
 void ARampHUD::DrawPowerPlan(const ARampEncounter& Trial, float S, float FontScale)
@@ -850,7 +891,7 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     }
 
     const float Left = Canvas->SizeX - 346*S;
-    const float PanelHeight = bReady || bChoose ? 138.f : 109.f;
+    const float PanelHeight = bReady && Mission.bOutpost ? 168.f : bReady || bChoose ? 138.f : 109.f;
     DrawRect(Panel, Left, 22*S, 324*S, PanelHeight*S);
     DrawRect(Color, Left, 22*S, 3*S, PanelHeight*S);
     auto Label = [&](const FString& Value, float Y, FLinearColor Tint)
@@ -861,6 +902,9 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     {
         Label(Trial.HasBreaker() ? FString::Printf(TEXT("BRECHER   +   %d LÄUFER"),Trial.Total()-1) :
             FString::Printf(TEXT("WELLE   /   %d LÄUFER"), Trial.Total()), 36, Ice);
+        if (Mission.bOutpost)
+            Label(FString::Printf(TEXT("[N]   Startmunition    ·    %d je Turm"),Mission.StartingRounds()),152,
+                Mission.bShortLoad ? Amber : Ice);
         Label(Mission.bOutpost ? TEXT("Außenposten am Gegenhang") : TEXT("Zum Messpunkt am Gegenhang"), 65, Text);
         Label(Mission.bOutpost ? TEXT("3 s Scan + 5 s Bau   /   60 s Zeit") : TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
         Label(Pilot && Pilot->AtDepot() ? (Mission.bOutpost ? TEXT("[E]   Baupaket zurücklegen") :

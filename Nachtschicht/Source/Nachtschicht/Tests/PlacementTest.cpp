@@ -186,12 +186,26 @@ namespace
                 {
                     Probe->Restore();
                     AAutocannon* Gun = Trial->GetTurret(Site);
-                    Gun->UpdateWeapon(2.f, Probe);
+                    FTurretMagazine Magazine;
+                    Gun->UpdateWeapon(2.f, Probe, Magazine);
                     const bool bHit = Probe->GetHealth() < Probe->GetMaxHealth();
                     const FString Key = FString::Printf(TEXT("Site %c at landmark %d"), 'A'+Site, K);
                     Test.TestEqual(Key + TEXT(" preview agrees with shot"), bHit, Sample.InSight(Site));
                     Test.TestEqual(Key + TEXT(" intended sightline"), bHit, Expected[Site][K]);
+                    Test.TestEqual(Key + TEXT(" only real shots consume ammo"),Magazine.Rounds,Magazine.Capacity-int32(bHit));
                     Gun->ResetWeapon();
+                    if (bHit)
+                    {
+                        Probe->Restore();
+                        Magazine.Rounds = 0;
+                        Gun->UpdateWeapon(2.f,Probe,Magazine);
+                        Test.TestTrue(Key + TEXT(" empty magazine blocks fire"),Gun->GetStatus()==EFireControl::Empty &&
+                            !Gun->GetShotsFired() && Probe->GetHealth()==Probe->GetMaxHealth());
+                        Magazine.Rounds = 1;
+                        Gun->UpdateWeapon(2.f,Probe,Magazine);
+                        Test.TestTrue(Key + TEXT(" one round restores fire"),!Magazine.Rounds && Gun->GetShotsFired()==1);
+                        Gun->ResetWeapon();
+                    }
                 }
             }
             Probe->Destroy();

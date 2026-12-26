@@ -60,6 +60,10 @@ struct FRampMission
     int32 OutpostSite = 0;
     double BuildStartedAt = 0.;
     double StationAt = 0.;
+    static constexpr int32 SiteCount = 4;
+    FTurretMagazine Magazines[SiteCount];
+    bool bShortLoad = false;
+    int32 StartingRounds() const { return bShortLoad ? FTurretMagazine::ShortLoad : FTurretMagazine::Capacity; }
     FOreProduction Ore;
     FPowerRoute Power;
     bool bIsolated = false;
@@ -212,7 +216,7 @@ public:
 #if WITH_DEV_AUTOMATION_TESTS
     TOptional<FVector> TestPoleFoot;
 #endif
-    static constexpr int32 SiteCount = 4;
+    static constexpr int32 SiteCount = FRampMission::SiteCount;
     static constexpr int32 Budget = 2;
     AAutocannon* GetTurret(int32 Site) const { return Turrets.IsValidIndex(Site) ? Turrets[Site].Get() : nullptr; }
     bool IsBuilt(int32 Site) const { return Built.Contains(Site); }
@@ -253,6 +257,7 @@ private:
     void ToggleRebuild();
     void Interact();
     void ToggleConveyor();
+    void ToggleLoad();
     void ToggleRouting();
     void ConfirmCable();
     void TogglePower();
