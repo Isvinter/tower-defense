@@ -3,6 +3,7 @@ Binaries/
 DerivedDataCache/
 Intermediate/
 Saved/
+Nachtschicht/Build/Linux/FileOpenOrder/*.log
 
 # Local editor settings and generated project files
 .vs/

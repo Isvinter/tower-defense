@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -104,6 +105,8 @@ void ARampEncounter::BeginPlay()
         EnableInput(PC);
         InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ARampEncounter::StartAttack);
         InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ARampEncounter::ResetAttack);
+        if (FPlatformProperties::RequiresCookedData())
+            InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ARampEncounter::QuitGame);
         InputComponent->BindKey(EKeys::F, IE_Pressed, this, &ARampEncounter::ToggleFocus);
         InputComponent->BindKey(EKeys::B, IE_Pressed, this, &ARampEncounter::ToggleOverview);
         InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ARampEncounter::ToggleTurrets);
@@ -234,6 +237,11 @@ void ARampEncounter::ToggleOverview()
         if (Pilot->IsOverview()) Pilot->FocusOn(nullptr);
         else Pilot->ShowOverview(Route->Bounds.Origin);
     }
+}
+
+void ARampEncounter::QuitGame()
+{
+    UKismetSystemLibrary::QuitGame(this, GetWorld()->GetFirstPlayerController(), EQuitPreference::Quit, false);
 }
 
 void ARampEncounter::ResetAttack()

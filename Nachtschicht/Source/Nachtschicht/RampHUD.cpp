@@ -146,6 +146,7 @@ void ARampHUD::DrawHUD()
     }
     Prompt += Pilot && Pilot->IsOverview() ? TEXT("      [B]  Zum Piloten")
                                            : (bReady ? TEXT("      [B]  Bauplanung") : TEXT("      [B]  Überblick"));
+    if (FPlatformProperties::RequiresCookedData()) Prompt += TEXT("      [ESC]  Beenden");
     GetTextSize(Prompt, Width, Height, Font, FontScale);
     const float Fit = FMath::Clamp((Canvas->SizeX - 48*Scale) / Width, .1f, 1.f);
     Width *= Fit;

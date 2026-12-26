@@ -2,7 +2,17 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 25. Dezember 2026** · Auf `L_Rampe` in [Nachtschicht](Nachtschicht/Nachtschicht.uproject) lassen sich jetzt zwei abgeschlossene Wellen direkt vergleichen. [Alle sechs Aufstellungen](TDD.md#vergleich-mit-sechs-aufstellungen) · [Build, Tests und Speicherplanung](TDD.md#linux-check)
+**Stand vom 25. Dezember 2026** · Die erste Rampe läuft als eigenständiges Linux-Spiel. [Linux-Paket bauen und prüfen](TDD.md#linux-paket) · [Alle sechs Aufstellungen](TDD.md#vergleich-mit-sechs-aufstellungen) · [Editor und Speicherplanung](TDD.md#linux-check)
+
+**Spieltest · 1i Ohne Editor**
+
+Das Spiel auf der Daten-SSD startet direkt in der Bauplanung.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-1i/Linux/Nachtschicht.sh
+```
+
+Für einen Fensterstart `-windowed -ResX=1440 -ResY=810` anhängen. Die beiden Runden aus 1h in einer Sitzung spielen. **R** öffnet die Planung erneut. **Esc** beendet das Spiel. Der Vergleich bleibt bis zum Beenden erhalten.
 
 **Spieltest · 1h Vergleich**
 
@@ -56,9 +66,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 1i Spielbarer Stand**
+**Nächster Schritt · 2a Befestigung**
 
-Eine Linux-Testversion verpacken. Die Rampe ohne Editor starten, eine Welle abschließen, umstellen und einen zweiten Durchgang spielen.
+Beim Spieltest die Sicht am Tor von A+C und A+D vergleichen. Wenn der Unterschied im Gelände nachvollziehbar ist, einen zweiten Anmarschweg anlegen und mit einem frei gesetzten Mauersegment einen einzelnen Läufer umlenken.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -79,7 +89,7 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 1f · Welle und Probe | Angriff und Scanfenster beginnen gemeinsam. Eine früh gewonnene Welle lässt dem Piloten die restliche Zeit für die Probe. |
 | ☑ | 1g · Eingreifen | Mit Maschinenkanone und Kraftsprung kann der Pilot nach dem Scan zur Mauer zurückkehren und einen Durchbruch abfangen. |
 | ☑ | 1h · Vergleich | Alle sechs Aufstellungen sind im [Testprotokoll](TDD.md#vergleich-mit-sechs-aufstellungen) erfasst. Drei halten allein, A+C lässt sich mit Eingreifen retten. |
-| ☐ | 1i · Spielbarer Stand | Die Karte startet unter Linux außerhalb des Editors. Ein zweiter Durchgang ist ohne Editor möglich. |
+| ☑ | 1i · Spielbarer Stand | Die Karte startet unter Linux außerhalb des Editors. Ein zweiter Durchgang ist ohne Editor möglich. |
 
 **Entscheidung nach der Rampe.** Lässt sich anhand des Geländes erklären, warum eine andere Stellung besser funktioniert? Wenn ja, beginnt der freie Mauerbau. Andernfalls bekommt die Rampe einen weiteren Durchgang mit veränderten Sichtlinien. Ein spannender, wiederholbarer Kampf auf dieser einen Karte ist bereits ein eigenständig spielbares Zwischenziel.
 
