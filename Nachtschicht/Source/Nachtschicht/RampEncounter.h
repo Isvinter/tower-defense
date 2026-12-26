@@ -128,6 +128,7 @@ protected:
 private:
     void StartAttack();
     void ResetAttack();
+    void QuitGame();
     void ToggleFocus();
     void ToggleOverview();
     void ToggleTurrets();

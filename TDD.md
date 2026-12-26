@@ -1,6 +1,6 @@
 # NACHTSCHICHT · Technischer Entwurf
 
-**Arbeitsstand 0.10 · 25. Dezember 2026**
+**Arbeitsstand 0.11 · 25. Dezember 2026**
 
 [Spielidee und Regeln](GDD.md) · [Aufgaben und Wiedereinstieg](ROADMAP.md)
 
@@ -98,7 +98,7 @@ Wenn alle sechs Aufstellungen gewinnen, zuerst die tatsächlich beschossenen Abs
 | Werkzeuge | Linux-SDK v26 mit Clang 20.1.8 und .NET SDK 10.0.203 aus dem Engine-Paket. Git 2.53.0 und Git LFS 3.7.1 sind vorhanden. |
 | C++ und Blueprint | `NachtschichtEditor Linux Development` kompiliert. Der Editor lädt das Modul und die Karte. Der Spielmodus mit `-game` startet auf `L_Rampe` und verwendet `BP_NachtschichtGameMode`, abgeleitet von `ANachtschichtGameMode`. |
 | Karte | Unreal meldet beim Map Check 0 Fehler und 0 Warnungen. Geprüft wurden die Höhen der Rampe und des Stegs sowie zwei Sichtlinien. Die Felsrippe blockiert einen Schuss quer durchs Tal. Ein Strahl vom Rand des Messpunkts erreicht den Kern. |
-| Linux-Spielziel | Development-Build der Vorlage kompiliert und verlinkt. Für generierte Engine-Dateien war wegen des Schreibschutzes der Prüfumgebung eine temporäre Arbeitskopie nötig. Das Verpacken und Starten eines eigenständigen Spiels steht aus. |
+| Linux-Spielziel | Das [Linux-Paket aus Schritt 1i](#linux-paket) startet direkt auf der Rampe. Alle acht Projekttests liefen im verpackten Spiel erfolgreich. |
 
 **Editor auf Englisch umstellen.** Bei geschlossenem Editor einmal `python3 ~/Coding/tower-defense/tools/ue-english.py` ausführen. Das [Hilfsskript](tools/ue-english.py) sichert die vorhandene `EditorSettings.ini` und setzt Sprache und Gebietsschema für Unreal Editor 5.9 auf `en-US`. Ubuntu bleibt unverändert. Im isolierten Test hat der Editor die Einstellungen beim nächsten Start aus der Datei übernommen. Alle 434 Starttests bestanden. Für einen einzelnen Start genügt der Parameter `-culture=en-US`.
 
@@ -280,6 +280,39 @@ Der [Pilot](Nachtschicht/Source/Nachtschicht/PilotCombat.cpp) kann während der 
   -UseFixedTimeStep -fps=60 -RescueScreenshots -ExecCmds="Automation RunTests Nachtschicht.Intervention.Rescue;Quit"
 ```
 
+<a id="linux-paket"></a>
+
+### Eigenständiges Linux-Spiel · Schritt 1i
+
+**Start.** Das Development-Paket für Linux x86-64 liegt auf der Daten-SSD. Der gesamte Ordner `Linux` gehört zusammen. Er enthält das Startskript, die ausführbare Datei, die benötigten Engine-Bibliotheken und die Spieldaten. Der erste Build belegt vor dem Spielen rund 847 MiB.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-1i/Linux/Nachtschicht.sh
+```
+
+Die Standardkarte `/Game/Maps/L_Rampe` öffnet sich mit `BP_NachtschichtGameMode`. **R** führt zur Planung zurück. **Esc** beendet das Spiel. Im Editor bleibt die bisherige Belegung erhalten. Für einen direkten Vergleich mit unverändertem Budget zuerst A+C und dann A+D wie in der [Spielanleitung](ROADMAP.md) spielen.
+
+**Neu bauen.** Das [Build-Skript](tools/package-linux.sh) aus dem Repository aufrufen. Es nutzt die installierte Engine unter `~/UnrealEngine`. Für einen anderen Installationsort `UE_ROOT` auf das Verzeichnis setzen, das den Ordner `Engine` enthält.
+
+```bash
+cd ~/Coding/tower-defense
+./tools/package-linux.sh
+```
+
+Ohne Argument prüft das Skript den Einhängepunkt und legt unter `/mnt/data_ssd/Unreal/Builds` einen neuen Ordner mit Zeitstempel an. Alternativ einen neuen Zielordner als erstes Argument angeben. Bestehende Ordner bleiben unangetastet. Am Ende erscheint der Startbefehl für das neue Paket. Ein neuer Build aktualisiert die frühere Version im Ordner `Nachtschicht-1i` nicht.
+
+Unreals `BuildCookRun` kompiliert Editor und Spiel, bereitet die Rampe samt Abhängigkeiten für Linux auf und erzeugt Pak- und IoStore-Dateien. Die Zwischenausgabe liegt unter `Nachtschicht/Saved/StagedBuilds/Linux`. Im [Spielmodul](Nachtschicht/Source/Nachtschicht/Nachtschicht.Build.cs) aktiviert `bForceIncludeTestsFolder` die Tests auch für das Spielziel in der Konfiguration Development. Das Shipping-Ziel bleibt unverändert.
+
+**Prüflauf aus dem Paket.** Der folgende Aufruf startet die acht Projekttests über Vulkan im Hintergrund. Nach dem letzten Test schließt das Spiel. Für Aufnahmen von Rettung und Vergleich `-RescueScreenshots -ComparisonScreenshots` ergänzen. Die Bilder liegen im Paket unter `Linux/Nachtschicht/Saved/Screenshots/Linux`.
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-1i/Linux/Nachtschicht.sh \
+  -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -ExecCmds="Automation RunTests Nachtschicht.;Quit"
+```
+
+**Ergebnis.** Auf der RTX 5090 lief der Wechsel durch alle sechs Aufstellungen in einer Spielsitzung. Nach A+C mit zerstörtem Kern erzielte A+D 80 Kernpunkte. Die Auswertung zeigte beide Runden nebeneinander. Der Rettungsversuch A+C endete mit 40 Kernpunkten. Alle sechs Ergebnisse ohne Eingreifen entsprachen dem [Vergleich aus 1h](#vergleich-mit-sechs-aufstellungen). Ein separater Start mit `-nullrhi -ExecCmds="Input.+key Escape"` bestätigte das reguläre Beenden. Ton, Fensterbetrieb und die Leistung bei freier Bildrate wurden dabei nicht bewertet.
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |
@@ -290,7 +323,7 @@ Der [Pilot](Nachtschicht/Source/Nachtschicht/PilotCombat.cpp) kann während der 
 
 **Option bei Platzmangel.** Der [lokale Zen-Speicher](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-zen-storage-server-as-cooked-output-store-for-unreal-engine) unter `~/.config/Epic/UnrealEngine/Common/Zen/Data` belegte bei der Prüfung erst 279 MiB. Bei Wachstum kann er auch auf die zweite SSD. Alle Unreal-Instanzen vorher schließen. Prüfen, dass `/mnt/data_ssd` eingehängt und beschreibbar ist. Für einen Teststart `-ZenDataPath=/mnt/data_ssd/Unreal/Zen/Data` an den Editoraufruf anhängen. Zen ist ein gemeinsam genutzter Dienst. Den gewählten Pfad und den Status von `ZenLocal` im Startprotokoll prüfen. Der neue Cache muss sich erst füllen. Die SSD während der Nutzung angeschlossen lassen. Für den Standardpfad wieder ohne den Parameter starten.
 
-Diese Pfade sind Vorschläge. Bei der Prüfung wurden keine Daten auf die zweite SSD verlagert und keine globalen Einstellungen geändert.
+Seit Schritt 1i liegt das Linux-Paket auf der zweiten SSD. Projekt und Zen-Cache bleiben auf der Systemplatte. Die Pfade für Quelldateien und einen ausgelagerten Cache sind Vorschläge.
 
 ## Linux-Projekt und Versionsverwaltung
 
