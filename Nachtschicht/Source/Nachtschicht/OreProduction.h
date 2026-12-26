@@ -20,6 +20,50 @@ struct FOreBelt
     double Progress(int32 I) const { return FMath::Clamp(1. - (Arrivals[I]-Clock)/Travel, 0., 1.); }
 };
 
+// Both delivery routes feed the same furnace. Reserve an entire batch
+// when heating begins so a halted conveyor cannot interrupt a pour.
+struct FAlloySmelter
+{
+    static constexpr int32 Cost = 2;
+    static constexpr double Duration = 3.;
+    static constexpr double PourStart = .55;
+    int32 Stock = 0;
+    int32 Ingots = 0;
+    double Remaining = 0.;
+
+    bool Active() const { return Remaining > 0.; }
+    double Progress() const { return Active() ? 1.-Remaining/Duration : 0.; }
+    int32 InProcess() const { return Active() ? Cost : 0; }
+
+    void Receive(int32 Count)
+    {
+        Stock += Count;
+        StartBatch();
+    }
+
+    void Advance(double Seconds)
+    {
+        while (Active() && Seconds > 0.)
+        {
+            const double Step = FMath::Min(Seconds,Remaining);
+            Remaining -= Step;
+            Seconds -= Step;
+            if (Remaining > 1.e-8) break;
+            Remaining = 0.;
+            ++Ingots;
+            StartBatch();
+        }
+    }
+
+private:
+    void StartBatch()
+    {
+        if (Active() || Stock < Cost) return;
+        Stock -= Cost;
+        Remaining = Duration;
+    }
+};
+
 struct FOreProduction
 {
     static constexpr int32 Capacity = 4;
@@ -28,9 +72,10 @@ struct FOreProduction
 
     int32 Stored = 0;
     int32 Carried = 0;
-    int32 Delivered = 0;
+    int32 Delivered = 0; // cumulative, including ore already processed
     double Elapsed = 0.;
     FOreBelt Belt;
+    FAlloySmelter Smelter;
 
     bool Full() const { return Stored == Capacity; }
     double Progress() const { return Elapsed / Cycle; }
@@ -52,6 +97,7 @@ struct FOreProduction
                 Belt.Clock += Step;
             }
             Seconds -= Step;
+            Smelter.Advance(Step);
             if (!Full())
             {
                 Elapsed += Step;
@@ -66,7 +112,7 @@ struct FOreProduction
             {
                 Belt.Arrivals.RemoveAt(0);
                 ++Belt.Received;
-                ++Delivered;
+                Receive(1);
             }
             if (Stored && Belt.Arrivals.Num() < Belt.Slots && Belt.NextLoad <= Belt.Clock+1.e-8)
             {
@@ -86,7 +132,14 @@ struct FOreProduction
 
     void Unload()
     {
-        Delivered += Carried;
+        Receive(Carried);
         Carried = 0;
+    }
+
+private:
+    void Receive(int32 Count)
+    {
+        Delivered += Count;
+        Smelter.Receive(Count);
     }
 };

@@ -18,7 +18,7 @@ namespace
         enum class EStep
         {
             Setup, Kit, Launch, Walk, Turn, Stop, Scan, Choose, Confirm, Print, Finish,
-            FirstOre, Full, Collect, Depart, Bridge, Back, Deliver, Outcome,
+            FirstOre, Full, Collect, Depart, Bridge, Back, Deliver, Pour, Outcome,
             Restart, Reset, Second, Remote, Return, Occupy, Wait, Release, Drill, Cleanup
         };
 
@@ -181,17 +181,24 @@ namespace
                 Step = EStep::Deliver;
                 break;
             case EStep::Deliver:
-                Test.TestTrue(TEXT("Depot receives both crates"), M.Ore.Delivered == 2 && !M.Ore.Carried);
+                Test.TestTrue(TEXT("Manual delivery feeds furnace"), M.Ore.Delivered == 2 && !M.Ore.Carried &&
+                    M.Ore.Smelter.InProcess() == 2 && !M.Ore.Smelter.Stock);
                 Test.AddInfo(FString::Printf(TEXT("Delivery at %.2f s"),M.Time));
                 Shot(TEXT("OreDelivered"));
                 Press(EKeys::E);
+                Step = EStep::Pour;
+                break;
+            case EStep::Pour:
+                if (M.Ore.Smelter.Progress() < .73) break;
+                Shot(TEXT("SmelterPour"));
                 Step = EStep::Outcome;
                 break;
             case EStep::Outcome:
                 if (Trial->IsRunning()) break;
                 Test.TestTrue(TEXT("A+B holds during expedition"), Trial->GetPhase() == ERampPhase::Victory &&
                     Trial->GetResult().IsSet() && Trial->GetResult()->Mission.StationAt > 0. &&
-                    Trial->GetResult()->Mission.Ore.Delivered == 2 && M.Ore.Full());
+                    Trial->GetResult()->Mission.Ore.Delivered == 2 && M.Ore.Full() &&
+                    Trial->GetResult()->Mission.Ore.Smelter.Ingots == 1);
                 Test.AddInfo(FString::Printf(TEXT("Outpost: survey %.2f s, station %.2f s, wave %.2f s"),M.SampleAt,M.StationAt,M.Time));
                 Shot(TEXT("OutpostResult"));
                 Step = EStep::Restart;

@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 26. Dezember 2026** · Das erste Förderband bringt Erz vom Außenposten zur Basis. Der Standort bestimmt den Weg und die Fahrzeit. [Trassen und Testzeiten](TDD.md#foerderband) · [Bohrer](TDD.md#erzbohrer) · [Außenposten](TDD.md#aussenposten) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Die Schmelze am Hauptkern verarbeitet je zwei Erz zu einem Legierungsbarren. Band und Pilot liefern in denselben Vorrat. [Schmelze und Testzeiten](TDD.md#schmelze) · [Förderband](TDD.md#foerderband) · [Bohrer](TDD.md#erzbohrer) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3c Erste automatische Erzlieferung**
+**Spieltest · 3d Schmelze und Legierungen**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3d/Linux/Nachtschicht.sh
+```
+
+1. Mit **1** und **2** A+B wählen, per **E** das Baupaket aufnehmen, mit **Leertaste** starten. Mit **S+D** bis zum Knick laufen und mit **W+D** über den Steg zum Messmast.
+2. Drei Sekunden im Kreis bleiben. Mit **E** am Erzfeld bauen. Nach Inbetriebnahme mit **B** die gesamte Strecke beobachten. Die Schmelze steht neben dem Hauptkern. Rechts oben siehst du ihren Zustand.
+3. Sobald die zweite Kiste ankommt, mit **C** das Band anhalten. Der Tiegel kippt, Metall fließt in die Form und der erste Barren liegt nach drei Sekunden auf der Ablage. Ohne neue Lieferung wartet der Ofen.
+4. Mit **C** das Band wieder starten. Nach zwei weiteren Lieferungen beginnt der nächste Durchgang. Die Auswertung zeigt geliefertes Erz, freien Vorrat, Erz im Ofen und fertige Barren.
+5. **Für die Nahansicht** mit **R** und **Leertaste** neu starten. Wieder am Messmast bauen und gleich nach Inbetriebnahme mit **C** das Band anhalten. Sobald zwei Erz im Lager sind, mit **E** einladen. Mit **S+A** über den Steg, dann mit **W+A** zum Startpunkt laufen und per **E** abliefern. Beim Guss mit dem Mausrad heranzoomen.
+
+Die Schmelze arbeitet in diesem Test automatisch, sobald Erz ankommt. Die Legierungen bleiben für die Auswertung liegen. Munition, Stromverbrauch und dauerhafte Speicherung folgen später.
+
+**Früherer Spieltest · 3c Erste automatische Erzlieferung**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3c/Linux/Nachtschicht.sh
@@ -150,9 +164,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 3d Schmelze und Legierungen**
+**Nächster Schritt · 3e Stromleitung zum Außenposten**
 
-Eine Schmelze an der Basis verarbeitet angeliefertes Erz zu Legierungen. Der Spieler sieht, wie sich ein Lieferstopp auf die Produktion auswirkt.
+Eine frei verlegte Stromleitung verbindet die Basis mit dem Außenposten. Der erste Test zeigt, wie die Förderung auf einen Stromausfall und die Wiederherstellung der Verbindung reagiert.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -191,7 +205,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 3a · Erzquelle und Außenposten | Der Pilot vermisst die Lagerstätte, wählt vor Ort das Fundament und lässt den Stationskern errichten. |
 | ☑ | 3b · Bohrer und Pufferlager | Der Bohrer stoppt bei vollem Lager und läuft nach einer Entnahme selbstständig wieder an. |
 | ☑ | 3c · Automatische Lieferung | Die erste Kiste erreicht die Basis, während der Pilot weiterkämpft. |
-| ☐ | 3d · Schmelze und Legierungen | Aus dem angelieferten Erz entsteht die erste Legierung. |
+| ☑ | 3d · Schmelze und Legierungen | Aus zwei Erz entsteht in drei Sekunden ein Legierungsbarren. |
+| ☐ | 3e · Stromleitung | Eine Leitung versorgt den Bohrer am Außenposten. |
 
 ## Danach
 

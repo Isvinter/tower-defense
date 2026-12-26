@@ -542,7 +542,7 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     const bool bWalls = Trial.GetResult()->bWall || (Previous.IsSet() && Previous->bWall);
     const bool bStation = Trial.GetResult()->Mission.bOutpost || (Previous.IsSet() && Previous->Mission.bOutpost);
     const float StationRow = bWalls ? 350.f : 325.f;
-    const float Height = (StationRow - 14.f + (bStation ? 100.f : 0.f))*S;
+    const float Height = (StationRow - 14.f + (bStation ? 150.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
@@ -551,7 +551,9 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(TEXT("Stationskern"), 17, StationRow, Muted);
         Label(TEXT("Lager / Anzug"), 17, StationRow+25, Muted);
         Label(TEXT("Auf dem Band"), 17, StationRow+50, Muted);
-        Label(TEXT("Erz an Basis"), 17, StationRow+75, Muted);
+        Label(TEXT("Erz geliefert"), 17, StationRow+75, Muted);
+        Label(TEXT("Frei / im Ofen"), 17, StationRow+100, Muted);
+        Label(TEXT("Legierung"), 17, StationRow+125, Text);
     }
     DrawRect(Muted, Left+17*S, 63*S, Width-34*S, S);
     Label(TEXT("WELLE"), 17, 36, Text);
@@ -585,6 +587,9 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
             Label(FString::Printf(TEXT("%d / %d"),M.Ore.Stored,M.Ore.Carried), X, StationRow+25, Tint);
             Label(FString::FromInt(M.Ore.Belt.Arrivals.Num()), X, StationRow+50, Tint);
             Label(FString::FromInt(M.Ore.Delivered), X, StationRow+75, Tint);
+            const auto& Furnace = M.Ore.Smelter;
+            Label(FString::Printf(TEXT("%d / %d"),Furnace.Stock,Furnace.InProcess()), X, StationRow+100, Tint);
+            Label(FString::Printf(TEXT("%d Barren"),Furnace.Ingots), X, StationRow+125, bCurrent ? Amber : Tint);
         }
         if (bWalls) Label(M.Breaches ? FString::Printf(TEXT("%d zerstört"), M.Breaches) : M.East ? FString::Printf(TEXT("%d/%d Ost"), M.East, M.Direct+M.East)
                           : FString(Wave.bWall ? TEXT("Weg frei") : TEXT("Keine")), X, 325, Tint);
@@ -599,7 +604,8 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
     const float Left = Canvas->SizeX - 346*S;
     const FLinearColor Tint = Ore.Full() ? Amber : Ice;
     // Keep the drill and the outer loading bay visible in the overview.
-    const float Shift = Pilot && Pilot->IsOverview() ? Canvas->SizeY - 356*S : 0.f;
+    const bool bOverview = Pilot && Pilot->IsOverview();
+    const float Shift = bOverview ? Canvas->SizeY - 356*S : 0.f;
     DrawRect(Panel, Left, Shift+22*S, 324*S, 248*S);
     DrawRect(Tint, Left, Shift+22*S, 3*S, 248*S);
     auto Label = [&](const FString& Value, float X, float Y, FLinearColor Color)
@@ -619,7 +625,7 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
         if (Fill > 0) DrawRect(I < Ore.Stored ? Amber : Ice,X,Shift+94*S,(Slot-4)*S*Fill,10*S);
     }
     Label(FString::Printf(TEXT("Anzug   %d / %d"),Ore.Carried,Ore.CargoLimit),16,118,Text);
-    Label(FString::Printf(TEXT("Basis   %d Erz"),Ore.Delivered),174,118,Text);
+    Label(FString::Printf(TEXT("Geliefert   %d"),Ore.Delivered),174,118,Text);
     const auto& Belt = Ore.Belt;
     const FLinearColor Line = Belt.bPaused ? Amber : Ice;
     Label(FString::Printf(TEXT("Band   %d / %d"),Belt.Arrivals.Num(),Belt.Slots),16,149,Line);
@@ -646,6 +652,29 @@ void ARampHUD::DrawProduction(const ARampEncounter& Trial, const ANachtschichtPi
         Label(TEXT("Abholung am Messmast"),16,232,Muted);
     else
         Label(TEXT("[B]   Transport im Überblick"),16,232,Muted);
+
+    // Keep the receiver separate from the remote mine in the overview.
+    const auto& Furnace = Ore.Smelter;
+    const float Top = bOverview ? 22.f : 280.f;
+    const FLinearColor Heat = Furnace.Active() ? Amber : Muted;
+    DrawRect(Panel, Left, Top*S, 324*S, 126*S);
+    DrawRect(Heat, Left, Top*S, 3*S, 126*S);
+    auto LineText = [&](const FString& Value, float Y, FLinearColor Color)
+    {
+        DrawText(Value,Color,Left+16*S,(Top+Y)*S,GEngine->GetMediumFont(),FontScale);
+    };
+    LineText(FString::Printf(TEXT("SCHMELZE    /    %d Erz je Barren"),Furnace.Cost),12,Heat);
+    if (Furnace.Active())
+    {
+        const TCHAR* Phase = Furnace.Progress() < Furnace.PourStart ? TEXT("Schmelzen") : TEXT("Gießen");
+        LineText(FString::Printf(TEXT("%s    /    noch %.1f s"),Phase,Furnace.Remaining)
+            .Replace(TEXT("."),TEXT(",")),41,Text);
+    }
+    else LineText(FString::Printf(TEXT("Wartet auf Erz    /    %d von %d"),Furnace.Stock,Furnace.Cost),41,Text);
+    DrawRect(FLinearColor(.08,.14,.18),Left+16*S,(Top+69)*S,288*S,7*S);
+    const double Filled = Furnace.Active() ? Furnace.Progress() : double(Furnace.Stock)/Furnace.Cost;
+    DrawRect(Furnace.Active() ? Amber : Ice,Left+16*S,(Top+69)*S,288*S*Filled,7*S);
+    LineText(FString::Printf(TEXT("Legierung   %d    ·    Erz frei   %d"),Furnace.Ingots,Furnace.Stock),91,Text);
 }
 
 void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale)

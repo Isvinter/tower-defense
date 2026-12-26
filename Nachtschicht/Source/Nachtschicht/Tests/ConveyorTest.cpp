@@ -50,7 +50,8 @@ namespace
 {
     class FConveyorRun : public IAutomationLatentCommand
     {
-        enum class EStep { Setup, Launch, Survey, Build, Depart, Pause, Resume, Receive, Result, Reset, Check, Done };
+        enum class EStep { Setup, Launch, Survey, Build, Depart, Pause, Resume, Receive,
+            Heat, Pour, Cast, WaitForOre, NextBatch, Result, Reset, Check, Done };
     public:
         explicit FConveyorRun(FAutomationTestBase& InTest) : Test(InTest) {}
 
@@ -79,10 +80,16 @@ namespace
             const auto& M = Trial->GetMission();
             const auto& Ore = M.Ore;
             const auto& Belt = Ore.Belt;
+            const auto& Furnace = Ore.Smelter;
             const double Active = M.Time-M.StationAt;
             if (Step != EStep::Setup && World->GetTimeSeconds()-Start > 100.)
             {
                 Test.AddError(FString::Printf(TEXT("Conveyor test stalled at step %d, time %.2f"),int32(Step),M.Time));
+                return true;
+            }
+            if (Ore.Delivered != Furnace.Stock + Furnace.InProcess() + Furnace.Cost*Furnace.Ingots)
+            {
+                Test.AddError(TEXT("Smelter balance differs from cumulative deliveries"));
                 return true;
             }
             if (M.StationAt && !Site)
@@ -159,12 +166,49 @@ namespace
                 Test.AddInfo(FString::Printf(TEXT("Conveyor site %d: trip %.3f s, first credit at belt time %.3f s"),
                     Site+1,Belt.Travel,Belt.Clock));
                 Shot(Site ? TEXT("ConveyorOuter") : TEXT("ConveyorInner"));
-                Step = Site ? EStep::Reset : EStep::Result;
+                Test.TestTrue(TEXT("First crate waits for a second"),Furnace.Stock==1 && !Furnace.Active());
+                Step = EStep::Heat;
+                break;
+            case EStep::Heat:
+                if (!Furnace.Active()) break;
+                Test.TestTrue(TEXT("Second arrival starts furnace"),Ore.Delivered==2 && !Furnace.Stock &&
+                    !Furnace.Ingots && Furnace.InProcess()==2);
+                HeatingAt = M.Time;
+                if (Site) Press(EKeys::C);
+                Step = EStep::Pour;
+                break;
+            case EStep::Pour:
+                if (Furnace.Progress() < .72) break;
+                Test.TestTrue(TEXT("No credit while pouring"), !Furnace.Ingots && Belt.bPaused==bool(Site));
+                Shot(Site ? TEXT("SmelterStoppedBelt") : TEXT("SmelterOverview"));
+                Step = EStep::Cast;
+                break;
+            case EStep::Cast:
+                if (!Furnace.Ingots) break;
+                Test.TestTrue(TEXT("Committed batch finishes even with stopped belt"),Furnace.Ingots==1 &&
+                    !Furnace.Active() && FMath::IsNearlyEqual(M.Time-HeatingAt,Furnace.Duration,.04));
+                Test.AddInfo(FString::Printf(TEXT("Smelter site %d: started %.3f s, first ingot %.3f s"),
+                    Site+1,HeatingAt,M.Time));
+                Step = Site ? EStep::WaitForOre : EStep::Result;
+                break;
+            case EStep::WaitForOre:
+                if (M.Time < HeatingAt+5.) break;
+                Test.TestTrue(TEXT("No new batch without deliveries"), Belt.bPaused && Ore.Delivered==2 &&
+                    Furnace.Ingots==1 && !Furnace.Active());
+                Shot(TEXT("SmelterWaiting"));
+                Press(EKeys::C);
+                Step = EStep::NextBatch;
+                break;
+            case EStep::NextBatch:
+                if (!Furnace.Active()) break;
+                Test.TestTrue(TEXT("Supply restarts production"),Ore.Delivered==4 && Furnace.Ingots==1);
+                Step = EStep::Reset;
                 break;
             case EStep::Result:
                 if (Trial->IsRunning()) break;
                 Test.TestTrue(TEXT("Wave ends with live freight in snapshot"), Trial->GetPhase()==ERampPhase::Victory &&
-                    Trial->GetResult().IsSet() && !Trial->GetResult()->Mission.Ore.Belt.Arrivals.IsEmpty());
+                    Trial->GetResult().IsSet() && !Trial->GetResult()->Mission.Ore.Belt.Arrivals.IsEmpty() &&
+                    Trial->GetResult()->Mission.Ore.Smelter.Ingots>0);
                 Shot(TEXT("ConveyorResult"));
                 Step = EStep::Reset;
                 break;
@@ -176,7 +220,9 @@ namespace
             case EStep::Check:
                 Test.TestTrue(TEXT("Reset clears only current freight"), !Belt.Travel && !Belt.Received &&
                     Belt.Arrivals.IsEmpty() && !Ore.Delivered && Trial->GetConveyor()->IsHidden() &&
-                    Trial->GetPreviousResult().IsSet() && Trial->GetPreviousResult()->Mission.Ore.Belt.Received>0);
+                    !Furnace.Active() && !Furnace.Stock && !Furnace.Ingots &&
+                    Trial->GetPreviousResult().IsSet() && Trial->GetPreviousResult()->Mission.Ore.Belt.Received>0 &&
+                    Trial->GetPreviousResult()->Mission.Ore.Smelter.Ingots>0);
                 if (!Site)
                 {
                     Site = 1;
@@ -199,7 +245,7 @@ namespace
         TWeakObjectPtr<ARampEncounter> Trial;
         EStep Step = EStep::Setup;
         int32 Site = 0;
-        double Start = 0., ShortTravel = 0., Frozen = 0.;
+        double Start = 0., ShortTravel = 0., Frozen = 0., HeatingAt = 0.;
     };
 }
 

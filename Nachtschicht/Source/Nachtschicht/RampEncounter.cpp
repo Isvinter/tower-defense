@@ -5,6 +5,7 @@
 #include "NachtschichtPilot.h"
 #include "OreOutpost.h"
 #include "OreConveyor.h"
+#include "BaseSmelter.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SplineComponent.h"
@@ -108,6 +109,8 @@ void ARampEncounter::BeginPlay()
     Spare = GetWorld()->SpawnActor<AAlienBreaker>();
     Spare->SetActorHiddenInGame(true);
     Outpost = GetWorld()->SpawnActor<AOreOutpost>(GetScanCenter(), GetActorRotation());
+    const FVector Foundry = GetActorTransform().TransformPosition({580,3340,800});
+    Smelter = GetWorld()->SpawnActor<ABaseSmelter>(Foundry, GetActorRotation());
     Gate.Restore();
     Core.Restore();
     RefreshPlan();
@@ -468,6 +471,7 @@ void ARampEncounter::Interact()
         Mission.bOutpost = !Mission.bOutpost;
         Pilot->CarryKit(Mission.bOutpost);
         Outpost->ResetSite(Mission.bOutpost);
+        Smelter->ResetPlant(Mission.bOutpost);
     }
     else if (IsRunning() && Mission.ChoosingSite() && AtScanner(Pilot) && Outpost->Clear(Mission.OutpostSite))
     {
@@ -499,6 +503,7 @@ void ARampEncounter::PrepareWave()
     Mission = {};
     Mission.bOutpost = bCarry;
     Outpost->ResetSite(bCarry);
+    Smelter->ResetPlant(bCarry);
     if (Conveyor) Conveyor->SetActorHiddenInGame(true);
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
@@ -755,6 +760,7 @@ void ARampEncounter::Tick(float DeltaSeconds)
     {
         Outpost->UpdateProduction(Mission.Ore);
         Conveyor->Present(Mission.Ore.Belt);
+        Smelter->Present(Mission.Ore.Smelter);
     }
     else if (Mission.BuildStartedAt) Outpost->Print(Mission.BuildProgress());
 }
