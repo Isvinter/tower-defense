@@ -6,6 +6,7 @@
 #include "OreOutpost.h"
 #include "OreConveyor.h"
 #include "RampEncounter.h"
+#include "Components/BoxComponent.h"
 #include "Components/SplineComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -259,6 +260,8 @@ void ARampHUD::DrawHUD()
     }
     Prompt += Pilot && Pilot->IsOverview() ? TEXT("      [B]  Zum Piloten")
                                            : (bReady ? TEXT("      [B]  Bauplanung") : TEXT("      [B]  Überblick"));
+    if (!Trial->IsDrill() && Trial->IsRunning()) Prompt += TEXT("      [F6]  Speichern");
+    if (Trial->HasCheckpoint()) Prompt += TEXT("      [F7]  Laden");
     if (FPlatformProperties::RequiresCookedData()) Prompt += TEXT("      [ESC]  Beenden");
     GetTextSize(Prompt, Width, Height, Font, FontScale);
     const float Fit = FMath::Clamp((Canvas->SizeX - 48*Scale) / Width, .1f, 1.f);
@@ -266,6 +269,14 @@ void ARampHUD::DrawHUD()
     const float Left = (Canvas->SizeX - Width) * .5f;
     DrawRect(Panel, Left - 18*Scale, Canvas->SizeY - 65*Scale, Width + 36*Scale, 41*Scale);
     DrawText(Prompt, Text, Left, Canvas->SizeY - 53*Scale, Font, FontScale*Fit);
+
+    if (!Trial->GetSaveNotice().IsEmpty())
+    {
+        GetTextSize(Trial->GetSaveNotice(),Width,Height,Font,FontScale);
+        const float X = (Canvas->SizeX-Width)*.5f;
+        DrawRect(Panel,X-16*Scale,Canvas->SizeY-115*Scale,Width+32*Scale,40*Scale);
+        DrawText(Trial->GetSaveNotice(),Text,X,Canvas->SizeY-104*Scale,Font,FontScale);
+    }
 
     // Keep an unobtrusive bearing on the runner even when the valley is off screen.
     if (!bPlanning && !bTracking && Trial->IsRunning() && Trial->GetRunner()->IsAlive() && Pilot && !Pilot->GetAim().Target.IsValid())
@@ -926,9 +937,32 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         Label(FString::Printf(TEXT("Läufer abgewehrt    /    %d von %d"),
             Trial.Total()-Trial.GetRemaining(), Trial.Total()), 91, Text);
     }
+    else if (Mission.AwaitingActivation())
+    {
+        // The belt itself stays hidden until the whole route is clear.
+        if (const auto* Section = Trial.GetConveyor()->OccupiedSection())
+        {
+            const FVector Size = Section->GetUnscaledBoxExtent();
+            auto Corner = [&](int32 X, int32 Y)
+            {
+                return Project(Section->GetComponentTransform().TransformPosition({X*Size.X,Y*Size.Y,8.-Size.Z}));
+            };
+            for (int32 Sign : {-1,1})
+            {
+                const FVector A = Corner(Sign,Sign);
+                for (FVector B : {Corner(Sign,-Sign),Corner(-Sign,Sign)})
+                {
+                    if (A.Z<=0. || B.Z<=0.) continue;
+                    DrawLine(A.X,A.Y,B.X,B.Y,Panel,6*S);
+                    DrawLine(A.X,A.Y,B.X,B.Y,Alarm,3*S);
+                }
+            }
+            Label(TEXT("Rote Fläche am Band räumen!"),91,Alarm);
+        }
+        else Label(TEXT("Fundament und Erzfeld räumen!"),91,Alarm);
+    }
     else if (Mission.BuildStartedAt)
-        Label(Mission.AwaitingActivation() ? FString(TEXT("Fundament und Erzfeld räumen!")) :
-            FString::Printf(TEXT("Baudrohne    /    %d %%"), int32(Progress*100)), 91, Mission.AwaitingActivation() ? Alarm : Text);
+        Label(FString::Printf(TEXT("Baudrohne    /    %d %%"), int32(Progress*100)),91,Text);
     else if (bChoose)
     {
         const FVector Site = Trial.GetActorTransform().InverseTransformPosition(Trial.GetOutpost()->Site(Mission.OutpostSite));

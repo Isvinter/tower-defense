@@ -6,6 +6,7 @@
 
 class AAlienRunner;
 struct FTurretMagazine;
+struct FGunCheckpoint;
 class UPointLightComponent;
 class USoundBase;
 class UStaticMeshComponent;
@@ -23,6 +24,8 @@ class NACHTSCHICHT_API AAutocannon : public AActor
 public:
     AAutocannon();
     void ResetWeapon();
+    void CaptureGun(FGunCheckpoint& State) const;
+    void RestoreGun(const FGunCheckpoint& State);
     void SetEnabled(bool bNewEnabled);
     void UpdateWeapon(float DeltaSeconds, AAlienRunner* Target, FTurretMagazine& Magazine);
     EFireControl CheckShot(const FVector& AimPoint) const;

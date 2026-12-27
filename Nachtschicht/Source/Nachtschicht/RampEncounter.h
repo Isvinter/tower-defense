@@ -6,6 +6,7 @@
 #include "PowerRoute.h"
 #include "RampEncounter.generated.h"
 
+struct FRampCheckpoint;
 class AAlienRunner;
 class AAutocannon;
 class AConstructionDrone;
@@ -59,6 +60,7 @@ struct FRampMission
     bool bOutpost = false;
     int32 OutpostSite = 0;
     double BuildStartedAt = 0.;
+    FVector KitOrigin = FVector::ZeroVector;
     double StationAt = 0.;
     static constexpr int32 SiteCount = 4;
     FTurretMagazine Magazines[SiteCount];
@@ -199,6 +201,8 @@ public:
     static constexpr int32 RamDamage = 50;
     int32 BreakerTarget() const;
     void ToggleDrill();
+    const FString& GetSaveNotice() const { return SaveNotice; }
+    bool HasCheckpoint() const { return bHasCheckpoint; }
     bool IsRunning() const;
     const FRampMission& GetMission() const { return Mission; }
     const TOptional<FRampResult>& GetResult() const { return Result; }
@@ -246,6 +250,16 @@ protected:
     virtual void BeginPlay() override;
 
 private:
+    void QuickSave();
+    void QuickLoad();
+    void CaptureCheckpoint(FRampCheckpoint& Save, const ANachtschichtPilot& Pilot) const;
+    void RestoreCheckpoint(const FRampCheckpoint& Save, ANachtschichtPilot& Pilot);
+    void NotifySave(const FString& Text);
+    void DeployStation();
+    void ActivateStation();
+    void UpdateStation();
+    void ComputeCrossings(FWallPlan& Plan) const;
+    bool AddWall(const FWallPlan& Plan);
     void StartAttack();
     void ResetAttack();
     void QuitGame();
@@ -294,6 +308,7 @@ private:
     AAlienRunner* SelectTarget(const AAutocannon& Gun) const;
     void UpdatePoses(float Seconds);
     void UpdateImpact(float DeltaSeconds);
+    void ClearImpact();
 
     UPROPERTY(VisibleAnywhere, Category="Encounter")
     TObjectPtr<USplineComponent> Route;
@@ -381,6 +396,9 @@ private:
     FString PlanHint;
     bool bDefenseEnabled = true;
     bool bOpenPlan = true;
+    bool bHasCheckpoint = false;
+    float SaveNoticeTime = 0.f;
+    FString SaveNotice;
 
     UPROPERTY()
     TObjectPtr<UPointLightComponent> Flash;

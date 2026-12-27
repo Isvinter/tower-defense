@@ -496,7 +496,7 @@ Alle drei Durchgänge endeten mit vier Erz im Stationslager, leerem Anzug und zw
 
 ### Erste automatische Erzlieferung · Schritt 3c
 
-**Standortwahl.** Auf `L_Rampe` schließt das Baupaket den Stationskern automatisch an den Wareneingang der Basis an. [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) verwendet für Vorschau, Bandsegmente und Kisten dieselben Streckenpunkte. Die Trassen verlaufen auf unterschiedlichen Seiten des Stegs. Mit **B** lässt sich nach dem Bau die gesamte Strecke überblicken. Für diesen Versuchsaufbau sind die Trassen fest vorgegeben. Die Bandgeometrie hat keine Kollision und nimmt keinen Schaden.
+**Standortwahl.** Auf `L_Rampe` schließt das Baupaket den Stationskern automatisch an den Wareneingang der Basis an. [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) verwendet für Vorschau, Bandsegmente und Kisten dieselben Streckenpunkte. Die Trassen verlaufen auf unterschiedlichen Seiten des Stegs. Mit **B** lässt sich nach dem Bau die gesamte Strecke überblicken. Für diesen Versuchsaufbau sind die Trassen fest vorgegeben. Ab [3h](#bandkollision) blockieren die Schienen und der Wareneingang den Piloten. Die Anlage nimmt weiterhin keinen Schaden.
 
 | Standort | Strecke | Fahrzeit bei 7,5 m/s | Erste Ankunft ab Inbetriebnahme ohne Pause |
 |---|---:|---:|---:|
@@ -614,6 +614,72 @@ Bei 60 FPS bestanden alle 22 Projekttests mit NullRHI, die neun Außenpostentest
   -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
   -UseFixedTimeStep -fps=60 -OutpostScreenshots \
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+```
+
+<a id="spielstand"></a>
+### 3g · Speichern und Laden auf der Rampe
+
+**Bedienung.** **F6** speichert eine laufende Welle mit oder ohne Außenposten. Der Einzeltest und die Bauplanung vor dem Start sind ausgenommen. **F7** funktioniert auch nach einem Neustart, mitten im Kampf und in der Auswertung. Die Welle läuft nach dem Laden direkt weiter. **R** lässt die Datei unangetastet. Der Hinweis am unteren Bildschirmrand zeigt den Zeitpunkt der Aufnahme oder eine Fehlermeldung. F5 und F9 sind in dieser Unreal-Installation bereits für Debugansicht und Screenshot belegt.
+
+**Datei.** Ein einzelner lokaler Speicherplatz liegt unter `Saved/SaveGames/Rampe.sav` im jeweiligen Projektverzeichnis. Im Linux-Paket ist das `Linux/Nachtschicht/Saved/SaveGames/Rampe.sav`. Editor und jedes separat entpackte Spiel haben eigene Verzeichnisse. Automatisierte Tests verwenden ausschließlich `Saved/Automation/Rampe.sav`.
+
+**Format.** Der [Spielstand](Nachtschicht/Source/Nachtschicht/RampCheckpoint.cpp) enthält eine Kennung für die Rampe, Versionsnummer 1, die Werte für den Spielablauf und eine CRC-Prüfsumme gegen versehentliche Beschädigung. Die Dateigröße ist auf 32 KiB begrenzt. Beim Speichern wird zuerst eine temporäre Datei im selben Verzeichnis geschrieben. Unter Linux ersetzt das abschließende Umbenennen den bisherigen Stand. Beim Laden liest das Spiel in eine separate Datenstruktur. Es prüft unter anderem die Version, die Anzahl der Einträge, Platznummern, Frachtzeiten und die Bilanzen von Erz und Munition, bevor es die aktuelle Welle ersetzt. Eine Migration zwischen Formatversionen gibt es bisher nicht.
+
+**Wiederherstellung.** Die [Rundensteuerung](Nachtschicht/Source/Nachtschicht/RampSave.cpp) verwendet für diese feste Karte die Nummern der Turmplätze und Fundamente, die Reihenfolge der Mauersegmente und die Startreihenfolge der Gegner. Referenzen auf laufende Unreal-Objekte stehen nicht in der Datei.
+
+| Bereich | Gespeicherte Werte und Verhalten beim Laden |
+|---|---|
+| Kampf | Zeit bis zum nächsten Start, Restzeit des Simulationsschritts, Tor und Kern, Brecher, Gegnerleben, Weg, Strecke und Bissfortschritt. Die Türme behalten Ausrichtung, Salvenstand, Ladepause und Patronen. |
+| Bau | Zellen und Orientierung der Mauern, Strukturpunkte, Bauauftrag, Druckfortschritt und Rückflug. Die Wegkreuzungen werden aus den Plänen neu berechnet. Die Drohne am Außenposten verwendet den ursprünglichen Startpunkt des Baupakets. |
+| Versorgung | Stromtrasse mit Masten und Schaltzustand, Lager, Bohrer, Fracht im Anzug, Banduhr und absolute Ankunftszeiten auf dieser Uhr. Die Strecke wird aus dem Fundament neu aufgebaut. Das Laden löst keine Lieferung aus. |
+| Verarbeitung | Freies und reserviertes Erz, verbleibende Zeit bis zum Guss, Barren, Pressenfortschritt, Munitionsreserve und Nachladungen. |
+| Pilot | Position, Bewegung, Kameramodus, Zoom, Sprungzustand, Abklingzeiten und Treffer. Maustasten, unbestätigte Bauvorschauen und kurzlebige Effekte werden verworfen. Der Rundenvergleich bleibt an die Sitzung gebunden. |
+
+**Vergleichstest.** Der [Transporttest](Nachtschicht/Source/Nachtschicht/Tests/CheckpointTest.cpp) speichert zunächst während eines Gusses und überschreibt den Stand während des Pressens. Zwei Kisten stehen auf dem Band, der Pilot trägt Erz und der Bohrer ist abgeschaltet. Eine veränderte Testdatei wird ohne Verlust der laufenden Welle abgewiesen. Der Test lässt den ursprünglichen Versuch zu Ende laufen, wechselt Turmaufstellung und Gegnerwahl und lädt dann die Datei. Die erste Kiste wird bei Erreichen ihrer Ankunftszeit genau einmal gutgeschrieben.
+
+| Simulierte FPS | Speicherzeit | Erz geliefert am Ende | Nachgeladen | Magazinreste A / B | Kernpunkte | Wellenende |
+|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 26,567 s | 8 | 108 | 60 / 72 | 60 | 49,867 s |
+| 60 | 26,500 s | 8 | 108 | 60 / 72 | 60 | 49,867 s |
+| 120 | 26,467 s | 8 | 108 | 60 / 72 | 60 | 49,867 s |
+
+Die Resultate stimmen jeweils vor und nach dem Laden überein. Für die Messung startet der Pilot direkt am Messpunkt. Der [Mauertest](Nachtschicht/Source/Nachtschicht/Tests/BuildSaveTest.cpp) speichert bei 16,533 s während einer Reparatur. Nach dem Entfernen der ursprünglichen Mauer stellt das Laden die offene Bresche und den Druckauftrag wieder her. Bei 60 FPS blockiert das Segment ab 19,117 s wieder den Weg.
+
+Alle 24 Projekttests bestanden mit NullRHI bei 60 FPS. Die elf Außenpostentests bestanden zusätzlich bei 30 und 120 FPS sowie im gepackten Linux-Spiel mit Vulkan bei 1440 × 810 und 60 FPS. Der zweite Prozess lud die 957 Byte große Testdatei aus dem ersten Lauf und erreichte dieselben Bestände und dasselbe Wellenende.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-3g/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -ResumeRampTest -ExecCmds="Automation RunTests Nachtschicht.Outpost.Checkpoint;Quit"
+```
+
+<a id="bandkollision"></a>
+### 3h · Kollision am Förderband
+
+**Bau.** Beim Aussetzen des Baupakets bereitet [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) die gewählte Strecke verdeckt vor. Fünf gedrehte Quader folgen den geraden Abschnitten bis zur Oberkante der Schienen. Ein sechster umschließt den Wareneingang. Die Anlage prüft nach fünf Sekunden dieselben sechs Volumen auf Belegung. Steht der Pilot im Weg, zeichnet das HUD den Umriss des belegten Abschnitts rot auf den Boden. Sobald der Weg frei ist, geht die Station innerhalb der laufenden Auftragsfrist automatisch in Betrieb.
+
+**Bewegung.** Die Quader blockieren nur den Kanal `Pawn`. Der Anzug kann an der Schiene entlanglaufen. Kameraführung und Sichtlinien bleiben unverändert. Die Kisten haben weiterhin keine eigene Kollision. **C** stoppt die Fracht, die Schienen bleiben fest. **R** entfernt auch die Kollisionskörper. Beim Laden entsteht die Geometrie aus der Standortwahl. Erst eine aktive Station schaltet die Sperren ein. Das Dateiformat bleibt bei Version 1.
+
+**Prüflauf.** [Nachtschicht.Outpost.BeltCollision](Nachtschicht/Source/Nachtschicht/Tests/BeltCollisionTest.cpp) stellt den Piloten während des Baus zuerst an die innere Schiene, im zweiten Versuch in den äußeren Wareneingang. Er speichert die blockierte Baustelle, gibt sie frei und lädt den Stand erneut. Nach der Inbetriebnahme läuft der Pilot vom Depot zum Messpunkt und wieder zurück. Der Test fährt den Anzug quer gegen die Schiene, hält das Band an und prüft nach Speichern, Reset und Laden Position und Kollision. Die Mitte des Anzugs bleibt dabei 1,77 m von der Bandmitte entfernt. Das entspricht der halben Schienenbreite zuzüglich 92 cm Kapselradius.
+
+| Simulierte FPS | Erzfeld hin / zurück | Felsnische hin / zurück |
+|---:|---:|---:|
+| 30 | 12,067 / 11,533 s | 12,067 / 11,600 s |
+| 60 | 12,067 / 11,583 s | 12,017 / 11,583 s |
+| 120 | 12,050 / 11,575 s | 12,017 / 11,600 s |
+
+Alle 25 Projekttests bestanden mit NullRHI bei 60 FPS, die zwölf Außenpostentests zusätzlich bei 30 und 120 FPS. Im Linux-Paket mit Vulkan bei 1440 × 810 und 60 FPS bestanden alle zwölf Außenpostentests. Nach einem Prozessneustart ergab der Spielstand bei 26,500 s erneut acht gelieferte Erzeinheiten, 108 nachgeladene Patronen und 60 Kernpunkte bei Wellenende nach 49,867 s.
+
+**Mastsignale.** Bei abgeschalteter Leitung verwenden die [Masten](Nachtschicht/Source/Nachtschicht/OutpostCable.cpp) nun das bernsteinfarbene Material `MI_Amber`. Im Spielbild `PowerOff.png` sind die gelben Mastköpfe bei dunkler Leitung sichtbar. Die in 3g reproduzierte Warnung über das fehlende Material-Flag `InstancedStaticMeshes` von `M_Ember` blieb aus.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-3h/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -ResumeRampTest -ExecCmds="Automation RunTests Nachtschicht.Outpost.Checkpoint;Quit"
 ```
 
 ### Speicheraufteilung

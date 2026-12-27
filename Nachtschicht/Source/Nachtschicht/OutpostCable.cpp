@@ -21,9 +21,9 @@ AOutpostCable::AOutpostCable()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Box(TEXT("/Engine/BasicShapes/Cube"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Dark(TEXT("/Game/Blockout/MI_Basalt"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Ice(TEXT("/Game/Blockout/MI_Ice"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Ember(TEXT("/Game/Runner/M_Ember"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Amber(TEXT("/Game/Blockout/MI_Amber"));
     Online = Ice.Object;
-    Offline = Ember.Object;
+    Offline = Amber.Object;
     Frame = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Supports"));
     Wire = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Conductor"));
     Indicator = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Insulators"));

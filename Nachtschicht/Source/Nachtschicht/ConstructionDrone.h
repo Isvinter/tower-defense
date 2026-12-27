@@ -20,6 +20,7 @@ public:
     void Dispatch(const FTransform& Ramp, const FWallPlan& Plan);
     void Build(const FWallOrder& Job);
     void Finish();
+    float GetReturnTime() const { return ReturnTime; }
     void Return(float Seconds);
     void LaunchKit(const FTransform& Foundation, FVector Origin);
     void PrintCore(double Travel, double Fraction, double Height);

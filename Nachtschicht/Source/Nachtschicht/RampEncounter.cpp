@@ -1,4 +1,6 @@
 #include "RampEncounter.h"
+#include "RampCheckpoint.h"
+#include "HAL/FileManager.h"
 
 #include "AlienRunner.h"
 #include "Autocannon.h"
@@ -120,6 +122,9 @@ void ARampEncounter::BeginPlay()
     if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
     {
         EnableInput(PC);
+        bHasCheckpoint = IFileManager::Get().FileExists(*FRampCheckpoint::Path());
+        InputComponent->BindKey(EKeys::F6, IE_Pressed, this, &ARampEncounter::QuickSave);
+        InputComponent->BindKey(EKeys::F7, IE_Pressed, this, &ARampEncounter::QuickLoad);
         InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ARampEncounter::StartAttack);
         InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ARampEncounter::ResetAttack);
         if (FPlatformProperties::RequiresCookedData())
@@ -337,10 +342,15 @@ void ARampEncounter::ResetAttack()
     RefreshPlan();
     Phase = ERampPhase::Ready;
     OpenPlan();
+    ClearImpact();
+    PrepareWave();
+}
+
+void ARampEncounter::ClearImpact()
+{
     ImpactAge = 1.f;
     Flash->SetIntensity(0.f);
     for (UStaticMeshComponent* Piece : Fragments) Piece->SetVisibility(false);
-    PrepareWave();
 }
 
 void ARampEncounter::Strike(FRampTarget& Target, FRampRunner& Runner, const FVector& Impact)
@@ -484,7 +494,8 @@ void ARampEncounter::Interact()
     {
         Mission.BuildStartedAt = Mission.Time;
         Pilot->CarryKit(false);
-        Outpost->Deploy(Mission.OutpostSite, Pilot->GetActorLocation());
+        Mission.KitOrigin = Pilot->GetActorLocation();
+        DeployStation();
     }
     else if (IsRunning() && Mission.StationAt)
     {
@@ -594,7 +605,7 @@ void ARampEncounter::PrepareWave()
     Mission.bShortLoad = bShortLoad;
     Outpost->ResetSite(bCarry);
     Smelter->ResetPlant(bCarry);
-    if (Conveyor) Conveyor->SetActorHiddenInGame(true);
+    if (Conveyor) Conveyor->SetOnline(false);
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
         Pilot->CarryKit(bCarry);
@@ -712,13 +723,11 @@ void ARampEncounter::StepWave(float Seconds)
         if (!Mission.Powered()) Mission.UnpoweredSeconds += Seconds;
         Mission.Ore.Advance(Seconds,Mission.Powered());
     }
-    else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 && Outpost->Clear(Mission.OutpostSite))
+    else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 &&
+        Outpost->Clear(Mission.OutpostSite) && !Conveyor->OccupiedSection())
     {
         Mission.StationAt = Mission.Time;
-        Outpost->Activate();
-        if (!Conveyor) Conveyor = GetWorld()->SpawnActor<AOreConveyor>(GetActorLocation(),GetActorRotation());
-        const FVector Site = GetActorTransform().InverseTransformPosition(Outpost->Site(Mission.OutpostSite));
-        Mission.Ore.Belt.Travel = Conveyor->Connect(Mission.OutpostSite,Site);
+        ActivateStation();
         if (Pilot && Pilot->IsOverview()) ShowBattlefield(*Pilot);
     }
     if (bAutoRebuild && !Order.IsSet() && Mission.Breaches > Mission.Rebuilt && Mission.Rebuilt < RepairBudget)
@@ -828,6 +837,7 @@ void ARampEncounter::RecordResult(int32 PilotHits)
 void ARampEncounter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (SaveNoticeTime>0.f && (SaveNoticeTime-=DeltaSeconds)<=0.f) SaveNotice.Reset();
     if (bOpenPlan && Phase == ERampPhase::Ready) OpenPlan();
     if (bWallMode) UpdatePreview();
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -863,6 +873,26 @@ void ARampEncounter::Tick(float DeltaSeconds)
         for (int32 Site : Built) Turrets[Site]->UpdateWeapon(DeltaSeconds, nullptr, Mission.Magazines[Site]);
     }
     UpdateDrone(DeltaSeconds);
+    UpdateStation();
+}
+
+void ARampEncounter::DeployStation()
+{
+    Outpost->Deploy(Mission.OutpostSite,Mission.KitOrigin);
+    if (!Conveyor) Conveyor = GetWorld()->SpawnActor<AOreConveyor>(GetActorLocation(),GetActorRotation());
+    const FVector Site = GetActorTransform().InverseTransformPosition(Outpost->Site(Mission.OutpostSite));
+    Conveyor->Prepare(Mission.OutpostSite,Site);
+}
+
+void ARampEncounter::ActivateStation()
+{
+    Outpost->Activate();
+    Conveyor->SetOnline(true);
+    Mission.Ore.Belt.Travel = Conveyor->TravelTime();
+}
+
+void ARampEncounter::UpdateStation()
+{
     if (Mission.StationAt)
     {
         if (Mission.Powered())
