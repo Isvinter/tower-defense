@@ -717,6 +717,41 @@ game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4a/Linux/Nachtschicht.sh
   -UseFixedTimeStep -fps=60 -ResumeGondolaTest -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
 ```
 
+<a id="kondensatpumpe"></a>
+
+### 4b · Kondensatpumpe und Rohr
+
+**Förderung.** Beide Stationen starten leer. Die Pumpe im Pumpgrund braucht drei Sekunden für einen Hub. Der Transport durch das Rohr dauert eine weitere Sekunde. **P** hält einen laufenden Hub an. Bereits abgegebenes Kondensat erreicht die Talstation auch bei ausgeschalteter Pumpe. **K** hält die Seilbahn unabhängig davon an. Bei acht Einheiten im Tal ruht die Förderung, bis die nächste Abfahrt vier Plätze freigibt. Eine manuell abgeschaltete Pumpe bleibt dabei aus.
+
+**Bestände.** [FGondola](Nachtschicht/Source/Nachtschicht/Gondola.h) zählt alle am Rohrende eingetroffenen Einheiten. Abzüglich der fahrenden und der am Sattel angekommenen Fracht ergibt sich der Talbestand. Die Betriebszeit der Gondel läuft beim Warten auf vier Behälter und bei manuellem Halt nicht weiter. [AFreightLine](Nachtschicht/Source/Nachtschicht/FreightLine.cpp) zeigt den Kolben, den Fluss im Rohr und jeden Behälter im Tal. Am Sattel sind bis zu acht Behälter sichtbar. Die Anzeige zählt den gesamten Vorrat.
+
+| Wellenzeit ohne Eingriff | Vorgang | Tal | Gondel | Sattel |
+|---:|---|---:|---:|---:|
+| 4 s | Erster Behälter am Rohrende | 1 | 0 | 0 |
+| 16 s | Beladen beginnt | 4 | 0 | 0 |
+| 18 s | Erste Abfahrt | 0 | 4 | 0 |
+| 27 s | Erste Lieferung | 2 | 0 | 4 |
+| 36 s | Gondel wieder im Tal | 5 | 0 | 4 |
+| 38 s | Zweite Abfahrt | 1 | 4 | 4 |
+
+**Längere Welle für den Spieltest.** Der Gondelauftrag wählt die lange Welle vor. In der Planung schaltet **U** auch beim Probenauftrag und beim Außenposten die Dauer um. Die kurze Welle behält zwölf Gegner, drei Sekunden Abstand und 60 Sekunden Auftragsfrist. Die lange Welle hat 40 Gegner, 4,25 Sekunden Abstand und 180 Sekunden Auftragsfrist. Ein erfüllter Auftrag endet mit der erfolgreichen Verteidigung. In der langen Welle wechselt jeder Turm automatisch bis zu drei Ersatzmagazine mit je 96 Schuss ein. Diese Reserve zählt getrennt von den Lieferungen der Munitionspresse.
+
+**Spielstand.** [Dateiversion 3](Nachtschicht/Source/Nachtschicht/RampCheckpoint.cpp) ergänzt Pumpenschalter, Fortschritt von Hub und Rohrtransport, eingegangene Menge und verbrauchte Ersatzmagazine. Die gespeicherte Wellengröße bestimmt den Zeitplan. Bei Version 2 mit aktiver Seilbahn zählen die acht ursprünglichen Behälter als bereits eingegangen. Version 1 startet ohne Seilbahn. Beide älteren Versionen behalten die kurze Welle.
+
+**Prüfläufe.** Die [Versorgungstests](Nachtschicht/Source/Nachtschicht/Tests/GondolaTest.cpp) prüfen die erste Lieferung nach 27 Sekunden ohne Eingriff und den Wiederanlauf nach einem vollen Lager. Im Feldtest bleibt die Seilbahn zunächst bis Sekunde 33 stehen. Über der Schlucht hält der Test Pumpe und Gondel an und speichert. Nach erneutem Laden erreicht dieselbe Ladung den Sattel nach elf Betriebssekunden. Ein zweiter Speicherpunkt nach 102 Sekunden lädt mit 25 gestarteten Läufern und den bereits angebrochenen Ersatzmagazinen.
+
+Alle 27 Projekttests bestanden mit NullRHI bei 60 FPS. Beide Versorgungstests bestanden auch bei 120 FPS mit NullRHI und im Linux-Paket mit Vulkan bei 1440 × 810 und 30 FPS. Die erste Lieferung mit Testpausen traf bei 44,567 / 44,533 / 44,517 Sekunden Wellenzeit ein (30 / 60 / 120 FPS). In allen drei Läufen hielt A+B den Kern mit 100 Punkten bis zum Sieg nach 172,367 Sekunden. Von 36 geförderten Einheiten lagen acht im Tal und 28 am Sattel. Turm A verbrauchte drei Ersatzmagazine, Turm B zwei.
+
+Ein zweiter Linux-Prozess lud den 945 Byte großen Spielstand mit angehaltener Gondel und abgeschalteter Pumpe. Erste Ankunft, Wellenende, Bestände und Kernpunkte stimmten mit dem ersten Linux-Lauf überein.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4b/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -ResumeGondolaTest -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

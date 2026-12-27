@@ -8,6 +8,8 @@ struct FTurretMagazine
     static constexpr int32 ShortLoad = 72;
     int32 Rounds = Capacity;
     int32 Received = 0;
+    static constexpr int32 LongWaveSpares = 3;
+    int32 SparesUsed = 0;
     int32 LastDelivery = 0;
     double DeliveredAt = 0.;
 

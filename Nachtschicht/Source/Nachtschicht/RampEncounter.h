@@ -56,7 +56,10 @@ enum class ERampPhase : uint8
 // Sample time is independent of whether any runners are still alive.
 struct FRampMission
 {
-    static constexpr double Window = 60.;
+    static constexpr int32 LongCount = 40;
+    static constexpr double LongInterval = 4.25;
+    bool bLongWave = false;
+    double Deadline() const { return bLongWave ? 180. : 60.; }
     static constexpr double Duration = 3.;
     static constexpr double BuildDuration = 5.;
     bool bOutpost = false;
@@ -200,7 +203,7 @@ public:
     const TArray<FRampRunner>& GetRunners() const { return Runners; }
     int32 GetLaunched() const { return Launched; }
     int32 GetRemaining() const { return Total() - Killed; }
-    int32 Total() const { return bDrill ? 1 : WaveSize; }
+    int32 Total() const { return bDrill ? 1 : Mission.bLongWave ? FRampMission::LongCount : WaveSize; }
     bool IsDrill() const { return bDrill; }
     bool HasBreaker() const { return bBreaker; }
     bool AutoRebuild() const { return bAutoRebuild; }
@@ -278,6 +281,7 @@ private:
     void ToggleBreaker();
     void ToggleRebuild();
     void Interact();
+    void ToggleWaveLength();
     void ToggleGondola();
     void ToggleConveyor();
     void ToggleLoad();

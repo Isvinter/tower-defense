@@ -14,6 +14,9 @@ namespace
     const FVector LowerDock(-2890,-2110,-120);
     const FVector UpperDock(-3070,1870,800);
     constexpr double CableHeight = 570.;
+    const FVector Well = LowerDock+FVector(-1190,620,0);
+    const FVector Outlet = Well+FVector(0,0,96);
+    const FVector Intake = LowerDock+FVector(-436,76,96);
     FVector Suspension(double T)
     {
         return FMath::Lerp(LowerDock,UpperDock,T)+FVector(0,0,CableHeight-4.*150.*T*(1.-T));
@@ -82,21 +85,53 @@ AFreightLine::AFreightLine()
         Part(Trim,UpperDock+FVector(770,Side*64.,-55),{900,44,19});
     }
 
-    // A group of four pressure vessels is a single dispatchable load.
-    auto Canisters = [&](FString Id, USceneComponent* Parent, FVector At)
+    // Reciprocating wellhead on a separate ledge. The pulse follows a unit
+    // of condensate from the pressure cylinder to the station manifold.
+    auto* Barrel = Batch(TEXT("PumpHousing"),GetRootComponent(),Dark.Object,true);
+    auto* Brass = Batch(TEXT("PumpCollars"),GetRootComponent(),Gold.Object,true);
+    auto* Gauge = Batch(TEXT("SightGlass"),GetRootComponent(),Blue.Object,true);
+    Part(Frame,Well-FVector(0,0,821),{486,467,1530},{0,16,0});
+    Part(Deck,Well-FVector(0,0,42),{531,520,84});
+    Part(Barrel,Well+FVector(0,0,89),{296,296,178});
+    Part(Brass,Well+FVector(0,0,182),{315,315,38});
+    Part(Gauge,Well+FVector(0,0,236),{205,205,76});
+    Part(Hubs,Well+FVector(0,0,283),{268,268,29});
+    for (double Side : {-1.,1.})
+    {
+        Part(Trim,Well+FVector(Side*181.,0,223),{46,62,446});
+        Part(Frame,Well+FVector(Side*181.,0,32),{108,118,64});
+    }
+    Piston = Group(TEXT("Piston"),GetRootComponent(),Well);
+    Part(Batch(TEXT("Rod"),Piston,White.Object,true),{0,0,238},{91,91,204});
+    Part(Batch(TEXT("Crosshead"),Piston,Dark.Object),{0,0,357},{435,94,58});
+    Part(Batch(TEXT("Indicator"),Piston,Blue.Object),{0,0,393},{208,70,19});
+
+    const FVector PipeAxis = (Intake-Outlet).GetSafeNormal();
+    const FRotator PipeRotation = FRotationMatrix::MakeFromZ(PipeAxis).Rotator();
+    Part(Barrel,(Outlet+Intake)*.5,{76,76,FVector::Distance(Outlet,Intake)},PipeRotation);
+    for (int32 I=1; I<=5; ++I)
+        Part(Brass,FMath::Lerp(Outlet,Intake,I/5.),{93,93,22},PipeRotation);
+    Part(Deck,Intake,{92,94,180});
+    Pulse = Group(TEXT("Flow"),GetRootComponent(),Outlet);
+    Part(Batch(TEXT("Condensate"),Pulse,Blue.Object,true),{0,0,0},{102,102,128},PipeRotation);
+
+    // Each bay holds four bottles. They travel as a group but arrive at
+    // the valley one by one, so only the lower bays need individual meshes.
+    auto Slot = [](int32 I) { return FVector(I<2 ? -51 : 51,I%2 ? 56 : -56,0); };
+    auto Canisters = [&](FString Id, USceneComponent* Parent, FVector At, int32 Count = FGondola::Load)
     {
         auto* Rack = Group(Id,Parent,At);
         auto* Bottles = Batch(Id+TEXT("Tanks"),Rack,Blue.Object,true);
         auto* Caps = Batch(Id+TEXT("Ends"),Rack,White.Object,true);
         auto* Rings = Batch(Id+TEXT("Bands"),Rack,Dark.Object,true);
-        for (double X : {-51.,51.})
-            for (double Y : {-56.,56.})
-            {
-                Part(Bottles,{X,Y,84},{90,90,142});
-                Part(Caps,{X,Y,161},{77,77,20});
-                Part(Rings,{X,Y,178},{30,30,18});
-                for (double Z : {16.,132.}) Part(Rings,{X,Y,Z},{94,94,18});
-            }
+        for (int32 I=0; I<Count; ++I)
+        {
+            const FVector Base = Count==1 ? FVector::ZeroVector : Slot(I);
+            Part(Bottles,Base+FVector(0,0,84),{90,90,142});
+            Part(Caps,Base+FVector(0,0,161),{77,77,20});
+            Part(Rings,Base+FVector(0,0,178),{30,30,18});
+            for (double Z : {16.,132.}) Part(Rings,Base+FVector(0,0,Z),{94,94,18});
+        }
         return Rack;
     };
 
@@ -128,8 +163,13 @@ AFreightLine::AFreightLine()
             // on its near side so the portal cannot hide the first delivery.
             const FVector Bay = Dock+(End ? FVector(337,Side*151.,0) : FVector(Side*327.,0,0));
             Part(Deck,Bay+FVector(0,0,23),{242,263,46});
-            const FString Id = FString::Printf(TEXT("Rack%d"),Stock.Num());
-            Stock.Add(Canisters(Id,GetRootComponent(),Bay+FVector(0,0,46)));
+            const int32 Groups = End ? 1 : FGondola::Load;
+            for (int32 I=0; I<Groups; ++I)
+            {
+                const FString Id = FString::Printf(TEXT("Rack%d"),Stock.Num());
+                const FVector Base = Bay+FVector(0,0,46)+(End ? FVector::ZeroVector : Slot(I));
+                Stock.Add(Canisters(Id,GetRootComponent(),Base,End ? FGondola::Load : 1));
+            }
             Part(Frame,Dock+FVector(Side*74.,Back*92.,CableHeight),{36,212,31});
             Part(Hubs,Dock+FVector(Side*74.,Back*155.,CableHeight+18),{114,114,52},{90,0,0});
         }
@@ -176,8 +216,12 @@ void AFreightLine::Present(const FGondola& Ride)
         SetActorHiddenInGame(!Ride.bEnabled);
         SetActorEnableCollision(Ride.bEnabled);
     }
-    if (!Ride.bEnabled || LastClock==Ride.Clock) return;
-    LastClock = Ride.Clock;
+    if (!Ride.bEnabled) return;
+    const double Phase = FMath::Min(1.,Ride.FillTime/Ride.Stroke);
+    Piston->SetRelativeLocation(Well+FVector(0,0,46.*(1.-FMath::Cos(2.*UE_PI*Phase))));
+    if (Pulse->IsVisible()!=Ride.InPipe()) Pulse->SetVisibility(Ride.InPipe(),true);
+    if (Ride.InPipe())
+        Pulse->SetRelativeLocation(FMath::Lerp(Outlet,Intake,(Ride.FillTime-Ride.Stroke)/(Ride.Fill-Ride.Stroke)));
     const double T = Ride.Position();
     Car->SetRelativeLocation(Suspension(T));
     for (USceneComponent* Wheel : Wheels)
@@ -185,8 +229,8 @@ void AFreightLine::Present(const FGondola& Ride)
     if (Freight->IsVisible()!=Ride.Outbound()) Freight->SetVisibility(Ride.Outbound(),true);
     for (int32 I=0; I<Stock.Num(); ++I)
     {
-        const int32 Count = I<2 ? Ride.Valley() : Ride.Summit();
-        const bool bFilled = I%2<Count/Ride.Load;
+        // The two summit racks show the last two loads. Older loads are in storage.
+        const bool bFilled = I<Ride.Capacity ? I<Ride.Valley() : I-Ride.Capacity<Ride.Summit()/Ride.Load;
         if (Stock[I]->IsVisible()!=bFilled) Stock[I]->SetVisibility(bFilled,true);
     }
 }

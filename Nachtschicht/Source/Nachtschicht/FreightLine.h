@@ -18,7 +18,10 @@ public:
     FVector CarLocation() const { return Car->GetComponentLocation(); }
 
 private:
-    double LastClock = -1.;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Piston;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Pulse;
     UPROPERTY()
     TObjectPtr<USceneComponent> Car;
     UPROPERTY()

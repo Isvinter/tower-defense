@@ -10,7 +10,7 @@
 namespace
 {
     constexpr uint32 RampMagic = 0x4e535250;
-    constexpr uint32 RampVersion = 2;
+    constexpr uint32 RampVersion = 3;
     constexpr int32 MaxSaveBytes = 32768;
 
     // Reject oversized counts before allocating or indexing any data from disk.
@@ -109,7 +109,7 @@ void FRampCheckpoint::Serialize(FArchive& Ar, uint32 Version)
     for (auto& Mag : M.Magazines)
         Ar << Mag.Rounds << Mag.Received << Mag.LastDelivery << Mag.DeliveredAt;
 
-    if (!ResizeForArchive(Ar,Enemies,12)) return;
+    if (!ResizeForArchive(Ar,Enemies,Version>=3 ? FRampMission::LongCount : 12)) return;
     for (auto& Enemy : Enemies)
         Ar << Enemy.Health << Enemy.Distance << Enemy.Bite << Enemy.Walk << Enemy.Impact << Enemy.Dead << Enemy.bEast;
     if (!ResizeForArchive(Ar,Walls,ARampEncounter::WallBudget)) return;
@@ -131,6 +131,20 @@ void FRampCheckpoint::Serialize(FArchive& Ar, uint32 Version)
     if (ReturnTime>=0.) SerializePlan(Ar,ReturnFrom);
     if (Version>=2) Ar << M.Gondola.bEnabled << M.Gondola.bPaused << M.Gondola.Clock;
     else M.Gondola = {};
+    if (Version>=3)
+    {
+        Ar << M.Gondola.bPumpOff << M.Gondola.FillTime << M.Gondola.Received;
+        for (auto& Mag : M.Magazines) Ar << Mag.SparesUsed;
+    }
+    else
+    {
+        // 4a started with eight units already delivered to the valley.
+        M.Gondola.Received = M.Gondola.bEnabled ? M.Gondola.Capacity : 0;
+        M.Gondola.FillTime = 0.;
+        M.Gondola.bPumpOff = false;
+        for (auto& Mag : M.Magazines) Mag.SparesUsed = 0;
+    }
+    if (Ar.IsLoading()) M.bLongWave = Version>=3 && WaveSize==FRampMission::LongCount;
 }
 
 bool FRampCheckpoint::Valid() const
@@ -141,7 +155,7 @@ bool FRampCheckpoint::Valid() const
     const auto& S = O.Smelter;
     const auto& Belt = O.Belt;
     if (Phase<ERampPhase::Approach || Phase>ERampPhase::AwaitSample ||
-        !Enemies.IsValidIndex(Lead) || Enemies.Num()>WaveSize || WaveSize>12 ||
+        !Enemies.IsValidIndex(Lead) || Enemies.Num()>WaveSize || (M.bLongWave ? WaveSize!=M.LongCount : WaveSize>12) ||
         Sites[0]<0 || Sites[0]>=Sites[1] || Sites[1]>=M.SiteCount ||
         Gate<0 || Core<=0 || Pilot.Location.ContainsNaN() || Pilot.Velocity.ContainsNaN() ||
         Pilot.Rotation.ContainsNaN() || !(Pilot.Zoom>=1800.f && Pilot.Zoom<=22000.f) ||
@@ -179,9 +193,10 @@ bool FRampCheckpoint::Valid() const
     for (int32 I=0; I<ARampEncounter::Budget; ++I)
     {
         const auto& Mag = M.Magazines[Sites[I]];
-        if (Mag.Rounds<0 || Mag.Rounds>Mag.Capacity || Mag.Received<0 || Guns[I].Shots<0 ||
+        if (Mag.SparesUsed<0 || Mag.SparesUsed>(M.bLongWave ? Mag.LongWaveSpares : 0) ||
+            Mag.Rounds<0 || Mag.Rounds>Mag.Capacity || Mag.Received<0 || Guns[I].Shots<0 ||
             Guns[I].Yaw.ContainsNaN() || Guns[I].Pitch.ContainsNaN() || !FMath::IsFinite(Guns[I].Cooldown) ||
-            int64(Mag.Rounds)+Guns[I].Shots!=int64(M.StartingRounds())+Mag.Received) return false;
+            int64(Mag.Rounds)+Guns[I].Shots!=int64(M.StartingRounds())+Mag.Received+Mag.SparesUsed*Mag.Capacity) return false;
         Issued += Mag.Received;
     }
     if (Issued!=W.Issued()) return false;
