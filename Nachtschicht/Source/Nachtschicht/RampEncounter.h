@@ -284,6 +284,8 @@ private:
     void ToggleWaveLength();
     void ToggleGondola();
     void ToggleRefinery();
+    void LaunchReserve();
+    void FireReserve();
     void ToggleConveyor();
     void ToggleLoad();
     void ToggleRouting();

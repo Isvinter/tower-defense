@@ -10,7 +10,7 @@
 namespace
 {
     constexpr uint32 RampMagic = 0x4e535250;
-    constexpr uint32 RampVersion = 4;
+    constexpr uint32 RampVersion = 5;
     constexpr int32 MaxSaveBytes = 32768;
 
     // Reject oversized counts before allocating or indexing any data from disk.
@@ -148,6 +148,9 @@ void FRampCheckpoint::Serialize(FArchive& Ar, uint32 Version)
     auto& Refinery = M.Gondola.Refinery;
     if (Version>=4) Ar << Refinery.bPaused << Refinery.Remaining << Refinery.Fuel;
     else Refinery = {}; // All previous deliveries are available for the first batch.
+    auto& D = M.Gondola.Reserve;
+    if (Version>=5) Ar << D.Flights << D.Shots << D.Kills << D.Remaining << D.Cooldown << D.Aim;
+    else D = {};
 }
 
 bool FRampCheckpoint::Valid() const

@@ -121,13 +121,49 @@ bool FRefineryRules::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReserveRules, "Nachtschicht.Supply.Reserve",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FReserveRules::RunTest(const FString& Parameters)
+{
+    FGondola Ride;
+    auto& D = Ride.Reserve;
+    TestFalse(TEXT("No hangar outside freight missions"),Ride.LaunchDrone());
+    Ride.bEnabled = Ride.bPumpOff = Ride.bPaused = Ride.Refinery.bPaused = true;
+    TestTrue(TEXT("Initial reserve pays at launch"),Ride.TankFuel()==6 && Ride.LaunchDrone() && !Ride.TankFuel());
+    Ride.Advance(2.999);
+    TestTrue(TEXT("No fire during outbound flight"),D.Flying() && !D.Defending());
+    Ride.Advance(.001);
+    TestTrue(TEXT("Arrive at three seconds"),D.Defending());
+    Ride.Advance(24.);
+    TestTrue(TEXT("No fire during return"),D.Flying() && !D.Defending());
+    Ride.Advance(3.);
+    TestTrue(TEXT("Return without power or deliveries"),!D.Flying() && D.Position().Equals(D.Dock()) &&
+        !Ride.LaunchDrone() && !Ride.TankFuel() && Ride.Valid(30.));
+    Ride.bPumpOff = Ride.bPaused = Ride.Refinery.bPaused = false;
+    Ride.Advance(82.999);
+    TestTrue(TEXT("Five fuel cannot launch"),Ride.TankFuel()==5 && !Ride.LaunchDrone());
+    Ride.Advance(.001);
+    TestTrue(TEXT("Third load pays for second flight"),Ride.LaunchDrone() && D.Flights==2 && !Ride.TankFuel());
+    Ride.Advance(30.);
+    TestTrue(TEXT("Production continues in flight"),Ride.TankFuel()==2 && !D.Flying());
+    FGondola Full;
+    Full.bEnabled = true;
+    Full.Advance(83.);
+    TestTrue(TEXT("One aircraft cannot spend both reserves at once"),Full.TankFuel()==12 && Full.LaunchDrone() &&
+        !Full.LaunchDrone() && Full.TankFuel()==6);
+    ++D.Flights;
+    TestFalse(TEXT("Reject unaccounted fuel consumption"),Ride.Valid(200.));
+    return true;
+}
+
 namespace
 {
     class FGondolaRun : public IAutomationLatentCommand
     {
-        enum class EStep { Setup, Plan, Preview, Short, Ready, Start, Depart, Pipe, Full, Release, Halfway, Stop, Save, Resume, Arrive, Return,
-            Reset, Deselect, Load, Verify, Second, Producing, PausePlant, LateSave, RestartPlant, Rewind, LateVerify,
-            ContinuePlant, End, Cleanup, Done };
+        enum class EStep { Setup, Plan, Preview, Short, Ready, Start, Depart, Pipe, Full, Release, Launch, Halfway, Stop, Save, Resume, Arrive, Return,
+            Reset, Deselect, Load, Verify, Homebound, Second, Producing, PausePlant, LateSave, RestartPlant, Rewind, LateVerify,
+            ContinuePlant, Relaunch, VerifyLaunch, Volley, Land, End, Cleanup, Done };
 
     public:
         explicit FGondolaRun(FAutomationTestBase& InTest) : Test(InTest) {}
@@ -164,6 +200,7 @@ namespace
                 return true;
             }
             const auto& R = Ride.Refinery;
+            const auto& D = Ride.Reserve;
             if (Ride.bEnabled && (Ride.SummitStock()<0 || Ride.Valley()+Ride.Cargo()+Ride.SummitStock()+
                 R.InProcess()+R.Cost*R.Fuel!=Ride.Received))
             {
@@ -203,6 +240,8 @@ namespace
                 Lower = Line->CarLocation();
                 break;
             case EStep::Ready:
+                Press(EKeys::X);
+                Test.TestTrue(TEXT("No takeoff in planning"),!D.Flying() && Ride.TankFuel()==6);
                 Shot(TEXT("FreightPlan"));
                 break;
             case EStep::Start:
@@ -232,6 +271,13 @@ namespace
                 break;
             case EStep::Release:
                 Press(EKeys::K);
+                Press(EKeys::X);
+                break;
+            case EStep::Launch:
+                if (D.Remaining>28.5) return false;
+                Test.TestTrue(TEXT("Aircraft leaves pad"),D.Flying() && !Ride.TankFuel() &&
+                    Line->DroneLocation().Z>Line->DockLocation(true).Z+500.);
+                Shot(TEXT("DroneLaunch"));
                 break;
             case EStep::Halfway:
                 if (Ride.Clock<6.45) return false;
@@ -268,7 +314,7 @@ namespace
                 Test.AddInfo(FString::Printf(TEXT("First delivery at clock %.3f, wave %.3f, valley %d, summit %d"),
                     Ride.Clock,M.Time,Ride.Valley(),Ride.Delivered()));
                 Shot(TEXT("FreightSummit"));
-                Step = bLoaded ? EStep::Second : EStep::Return;
+                Step = bLoaded ? EStep::Homebound : EStep::Return;
                 return false;
             case EStep::Return:
                 if (Ride.Clock<(Ride.Return+Ride.Cycle)*.5) return false;
@@ -280,6 +326,7 @@ namespace
                 Press(EKeys::R);
                 break;
             case EStep::Deselect:
+                Test.TestTrue(TEXT("Reset restores just the starting reserve"),!D.Flights && !D.Flying() && Ride.TankFuel()==6);
                 Test.TestTrue(TEXT("Restart empties station"),!Ride.Received && !Ride.Clock && !Ride.bPaused &&
                     Lower.Equals(Line->CarLocation(),.01));
                 Press(EKeys::K);
@@ -298,14 +345,27 @@ namespace
                 // car is over the gorge, then measure drift from the restored pose.
                 const FVector Mid = (Line->DockLocation(false)+Line->DockLocation(true))*.5;
                 Test.TestTrue(TEXT("At midspan after load"),FVector::Dist2D(Line->CarLocation(),Mid)<65.);
+                const auto& Old = Saved.Mission.Gondola.Reserve;
+                Test.TestTrue(TEXT("Reload restores patrol without new debit or shot"),D.Flights==1 && D.Defending() &&
+                    !Ride.TankFuel() && D.Shots==Old.Shots && FMath::Abs(D.Remaining-Old.Remaining)<.05 &&
+                    FMath::Abs(D.Cooldown-Old.Cooldown)<.05 &&
+                    Line->DroneLocation().Equals(Line->GetActorTransform().TransformPosition(Old.Position()),3.));
                 Frozen = Line->CarLocation();
                 Shot(TEXT("FreightLoaded"));
                 bLoaded = true;
                 Step = EStep::Resume;
                 return false;
             }
+            case EStep::Homebound:
+                if (D.Remaining>1.5) return false;
+                Test.TestTrue(TEXT("Reserve returns after engaging runners"),D.Flying() && !D.Defending() && D.Shots>0);
+                Shot(TEXT("DroneReturn"));
+                break;
             case EStep::Second:
                 if (Ride.Clock<31.) return false;
+                Press(EKeys::X);
+                Test.TestTrue(TEXT("Insufficient fuel leaves aircraft on pad"),!D.Flying() && D.Flights==1 &&
+                    Ride.TankFuel()==2 && Line->DroneLocation().Equals(Line->GetActorTransform().TransformPosition(D.Dock()),.1));
                 Test.TestTrue(TEXT("Second shipment after first two fuel"),!Ride.Cargo() && Ride.Delivered()==8 &&
                     R.Fuel==2 && Ride.SummitStock()==2 && R.InProcess()==2);
                 break;
@@ -345,12 +405,33 @@ namespace
             case EStep::ContinuePlant:
                 Press(EKeys::J);
                 break;
+            case EStep::Relaunch:
+                if (M.Time<108.) return false;
+                FirstShots = D.Shots;
+                Test.TestTrue(TEXT("Six refined units available"),Ride.TankFuel()==6 && D.Flights==1);
+                Press(EKeys::X);
+                break;
+            case EStep::VerifyLaunch:
+                Test.TestTrue(TEXT("Launch on refined fuel"),D.Flights==2 && !Ride.TankFuel());
+                break;
+            case EStep::Volley:
+                if (D.Shots==FirstShots && M.Time<135.) return false;
+                Test.TestTrue(TEXT("Second sortie engages targets"),D.Shots>FirstShots && D.Defending());
+                Shot(TEXT("DroneFire"));
+                break;
+            case EStep::Land:
+                if (D.Flying() && M.Time<138.1) return false;
+                Test.TestTrue(TEXT("Second return after thirty seconds"),!D.Flying() && M.Time>=138. && M.Time<138.1);
+                break;
             case EStep::End:
                 if (Trial->IsRunning()) return false;
                 Test.TestTrue(TEXT("Defense and delivery win without a survey"),
                     Trial->GetPhase()==ERampPhase::Victory && !M.HasSample() && Trial->GetLaunched()==40 &&
                     M.Time>165. && Trial->GetResult().IsSet() && Trial->GetResult()->Mission.Gondola.Delivered()>=28);
                 Test.TestTrue(TEXT("Final fuel and remaining input"),R.Fuel==12 && R.InProcess()==2 && Ride.SummitStock()==2);
+                Test.TestTrue(TEXT("One more sortie in reserve"),Ride.TankFuel()==6 && D.Flights==2 && D.Shots>0);
+                Test.AddInfo(FString::Printf(TEXT("Reserve trial flights %d, hits %d, kills %d, fuel %d"),
+                    D.Flights,D.Shots,D.Kills,Ride.TankFuel()));
                 Test.AddInfo(FString::Printf(TEXT("Refinery trial %.3f s, launched %d, core %d, received %d, valley %d, car %d, delivered %d, stock %d, reserved %d, fuel %d, spares %d/%d"),
                     M.Time,Trial->GetLaunched(),Trial->GetCore().Health,Ride.Received,Ride.Valley(),Ride.Cargo(),Ride.Delivered(),
                     Ride.SummitStock(),R.InProcess(),R.Fuel,M.Magazines[0].SparesUsed,M.Magazines[1].SparesUsed));
@@ -376,6 +457,7 @@ namespace
         double Start = 0.;
         bool bLoaded = false;
         double FrozenTime = 0.;
+        int32 FirstShots = 0;
         FVector Lower = FVector::ZeroVector, Frozen = FVector::ZeroVector;
         FRampCheckpoint Saved;
     };

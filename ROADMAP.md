@@ -2,9 +2,21 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Die Raffinerie am Sattel verarbeitet die Gondelladungen zu Treibstoff. Im Gondelauftrag lassen dir 40 Läufer rund drei Minuten zum Ausprobieren. [Raffinerie](TDD.md#raffinerie) · [Pumpe und lange Welle](TDD.md#kondensatpumpe) · [Spielstand](TDD.md#spielstand) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Eine Drohne vom Sattel kann die Rampe verteidigen. Die Raffinerie liefert Treibstoff für weitere Einsätze. [Drohnenreserve](TDD.md#drohnenreserve) · [Raffinerie](TDD.md#raffinerie) · [Pumpe und lange Welle](TDD.md#kondensatpumpe) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 4c Raffinerie am Sattel**
+**Spieltest · 4d Drohnenreserve**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-4d/Linux/Nachtschicht.sh
+```
+
+1. Mit **1** und **2** A+B wählen, das Baupaket liegen lassen. Mit **K** zum Gondelauftrag wechseln und mit **Leertaste** die lange Welle starten. **U** schaltet vor dem Start auf die kurze Welle um.
+2. Drücke **X**, während die Läufer auf die Rampe zulaufen. Beim Start verbraucht die Drohne die sechs Einheiten im Tank. Sie fliegt drei Sekunden zur Rampe, verteidigt sie 24 Sekunden und kehrt in drei Sekunden zum Sattel zurück. Die Anzeige zählt bis zur Landung herunter.
+3. Halte mit **K** die Gondel während der ersten Bergfahrt an. Die Drohne kehrt auch ohne Nachschub zurück. Für den nächsten Start fehlen jetzt sechs Einheiten. **K** setzt die Fahrt fort. Mit **P** und **J** lassen sich Pumpe und Raffinerie getrennt schalten.
+4. Nach drei verarbeiteten Ladungen reicht der Treibstoff für einen weiteren Flug. Ohne Unterbrechungen ist das bei 1:23 Minuten der Fall. Mit **X** erneut starten, während des Flugs mit **F6** speichern und nach der Landung mit **F7** laden. Die Drohne setzt den Einsatz mit der gespeicherten Restzeit fort.
+5. In der Abrechnung kannst du Produktion, Tank, Flüge, Treffer und Abschüsse vergleichen. **R** setzt die Welle zurück und stellt die Startreserve wieder her.
+
+**Früherer Spieltest · 4c Raffinerie am Sattel**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-4c/Linux/Nachtschicht.sh
@@ -251,9 +263,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Vorschlag für 4d · Drohnenreserve**
+**Vorschlag für 4e · Verwundbare Seilbahnstütze**
 
-Vom Sattel aus eine Drohne zur Verteidigung der Rampe schicken. Ein Einsatz soll sechs Einheiten Treibstoff kosten und einschließlich Rückkehr 30 Sekunden dauern. Bei ausbleibendem Nachschub soll der Spieler erkennen, wie viele Einsätze noch möglich sind.
+Eine beschädigte Stütze soll die Gondel mit ihrer Ladung über der Schlucht stoppen. Die Raffinerie verarbeitet den Restvorrat. Nach der Reparatur fährt die Gondel weiter. Vergleiche, wann mit und ohne Ausfall wieder genug Treibstoff für die Drohne vorhanden ist.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -305,7 +317,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 4a · Erste Frachtgondel | Die Gondel fährt beladen zum Sattel und leer zurück. Beim Laden über der Schlucht bleibt die Fracht erhalten. |
 | ☑ | 4b · Kondensatpumpe und Rohr | Die Pumpe füllt das Lager der Talstation, hält bei vollem Puffer an und läuft nach der Abfahrt wieder an. |
 | ☑ | 4c · Raffinerie am Sattel | Die erste Ladung reicht für zwei Einheiten Treibstoff. Auch bei stehender Seilbahn ist die verbleibende Produktionszeit sichtbar. |
-| ☐ | 4d · Drohnenreserve (Vorschlag) | Eine Drohne startet mit sechs Einheiten Treibstoff und kehrt nach dem Einsatz zum Sattel zurück. |
+| ☑ | 4d · Drohnenreserve | Eine Drohne startet mit sechs Einheiten Treibstoff und kehrt nach 30 Sekunden zum Sattel zurück. |
+| ☐ | 4e · Verwundbare Seilbahnstütze (Vorschlag) | Nach der Reparatur setzt die Gondel die unterbrochene Fahrt mit derselben Ladung fort. |
 
 ## Danach
 

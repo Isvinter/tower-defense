@@ -4,7 +4,9 @@
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
+#include "Sound/SoundWave.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -118,8 +120,7 @@ AFreightLine::AFreightLine()
     Pulse = Group(TEXT("Flow"),GetRootComponent(),Outlet);
     Part(Batch(TEXT("Condensate"),Pulse,Blue.Object,true),{0,0,0},{102,102,128},PipeRotation);
 
-    // A band climbs the column as the batch heats. The adjacent tank shows
-    // the first sixteen units of fuel, enough for the standard long wave.
+    // A band climbs the column as the batch heats.
     Part(Frame,Plant-FVector(0,0,1240),{603,470,2300});
     Part(Deck,Plant-FVector(0,0,45),{710,550,90});
     Beam(Frame,UpperDock+FVector(-345,203,-65),Plant+FVector(200,-91,-65),88.);
@@ -140,6 +141,53 @@ AFreightLine::AFreightLine()
     Part(Batch(TEXT("HeatBand"),HeatRing,Gold.Object,true),{0,0,0},{263,263,65});
     TankLevel = Group(TEXT("TankLevel"),GetRootComponent(),Tank+FVector(0,0,60));
     Part(Batch(TEXT("Fuel"),TankLevel,Gold.Object,true),{0,0,143},{258,258,286});
+
+    // The reserve launches from a separate pad east of the unloading bays.
+    const FVector Pad = FDroneReserve::Dock()-FVector(0,0,136);
+    Part(Frame,Pad-FVector(0,0,1270),{530,490,2400});
+    Part(Deck,Pad-FVector(0,0,49),{666,592,98});
+    Beam(Frame,UpperDock+FVector(376,-210,-85),Pad+FVector(-182,152,-85),145.);
+    Beam(Trim,UpperDock+FVector(376,-210,-9),Pad+FVector(-182,152,-9),29.);
+    Part(Brass,Pad+FVector(0,0,5),{545,545,12});
+    Part(Barrel,Pad+FVector(0,0,14),{495,495,12});
+    for (double Side : {-1.,1.})
+    {
+        Part(Lights,Pad+FVector(Side*287,0,9),{26,418,22});
+        Part(Deck,Pad+FVector(Side*85,0,23),{35,223,6});
+    }
+    Part(Deck,Pad+FVector(0,0,23),{166,35,6});
+
+    Interceptor = Group(TEXT("Interceptor"),GetRootComponent(),FDroneReserve::Dock());
+    auto* Hull = Batch(TEXT("Airframe"),Interceptor,Dark.Object);
+    auto* Armor = Batch(TEXT("Fairing"),Interceptor,White.Object);
+    auto* Mark = Batch(TEXT("Markings"),Interceptor,Gold.Object);
+    auto* Fans = Batch(TEXT("Ducts"),Interceptor,Steel.Object,true);
+    auto* Vents = Batch(TEXT("Intakes"),Interceptor,Dark.Object,true);
+    auto* HubsAir = Batch(TEXT("Spinner"),Interceptor,Gold.Object,true);
+    Part(Hull,{0,0,0},{263,111,85});
+    Part(Armor,{0,0,50},{183,120,42});
+    Part(Mark,{32,0,78},{56,122,16});
+    Part(Armor,{110,0,15},{72,95,67},{-17,0,0});
+    Part(Hull,{0,0,-66},{94,86,52});
+    Part(Mark,{0,0,-92},{66,68,16});
+    Jets = Group(TEXT("Exhaust"),Interceptor,{0,0,0});
+    auto* Plumes = Batch(TEXT("Plumes"),Jets,Blue.Object,true);
+    for (double Side : {-1.,1.})
+    {
+        Part(Hull,{0,Side*101,0},{106,141,37});
+        Part(Armor,{-95,Side*64,63},{102,18,106},{22,0,0});
+        Part(Fans,{0,Side*170,0},{170,170,76});
+        Part(Vents,{0,Side*170,40},{132,132,12});
+        Part(HubsAir,{0,Side*170,52},{58,58,27});
+        Part(Plumes,{0,Side*170,-64},{111,111,64});
+        Part(Hull,{-15,Side*133,-78},{134,22,55});
+    }
+    static ConstructorHelpers::FObjectFinder<USoundWave> Shot(TEXT("/Game/Turret/S_Autocannon"));
+    Report = Shot.Object;
+    BeamRoot = Group(TEXT("ReserveFire"),GetRootComponent(),FVector::ZeroVector);
+    auto* Tracer = Batch(TEXT("Tracer"),BeamRoot,Blue.Object);
+    Tracer->SetCastShadow(false);
+    Part(Tracer,{0,0,0},{100,14,14});
 
     // The gondola carries a full load. Each rack changes independently as
     // the pipe fills it or the refinery draws pairs of bottles.
@@ -255,11 +303,35 @@ void AFreightLine::Present(const FGondola& Ride)
     const bool bHot = R.Remaining>0.;
     if (HeatRing->IsVisible()!=bHot) HeatRing->SetVisibility(bHot,true);
     if (bHot) HeatRing->SetRelativeLocation(Still+FVector(0,0,61.+402.*R.Progress()));
-    if (TankLevel->IsVisible()!=(R.Fuel>0)) TankLevel->SetVisibility(R.Fuel>0,true);
-    if (R.Fuel>0) TankLevel->SetRelativeScale3D(FVector(1.,1.,FMath::Min(1.,R.Fuel/16.)));
+    const int32 Fuel = Ride.TankFuel();
+    if (TankLevel->IsVisible()!=(Fuel>0)) TankLevel->SetVisibility(Fuel>0,true);
+    if (Fuel>0) TankLevel->SetRelativeScale3D(FVector(1.,1.,FMath::Min(1.,Fuel/24.)));
+    PresentReserve(Ride.Reserve);
     for (int32 I=0; I<Stock.Num(); ++I)
     {
         const bool bFilled = I<Ride.Capacity ? I<Ride.Valley() : I-Ride.Capacity<Ride.SummitStock();
         if (Stock[I]->IsVisible()!=bFilled) Stock[I]->SetVisibility(bFilled,true);
+    }
+}
+
+void AFreightLine::PlayShot(FVector Origin) const
+{
+    UGameplayStatics::PlaySoundAtLocation(this,Report,Origin,.32f,1.35f);
+}
+
+void AFreightLine::PresentReserve(const FDroneReserve& D)
+{
+    const double T = FMath::Min(D.Remaining,D.Duration-D.Remaining);
+    const double Bank = FMath::Sin(UE_DOUBLE_PI*FMath::Min(1.,T/D.Travel));
+    const double Yaw = D.Defending() && D.Cooldown>0. ? (D.Aim-D.Muzzle()).Rotation().Yaw : -53.;
+    Interceptor->SetRelativeLocationAndRotation(D.Position(),FRotator(-12.*Bank,Yaw,7.*Bank));
+    if (Jets->IsVisible()!=D.Flying()) Jets->SetVisibility(D.Flying(),true);
+    const bool bFiring = D.Cooldown>D.FireInterval-.12;
+    if (BeamRoot->IsVisible()!=bFiring) BeamRoot->SetVisibility(bFiring,true);
+    if (bFiring)
+    {
+        const FVector Delta = D.Aim-D.Muzzle();
+        BeamRoot->SetRelativeLocationAndRotation(D.Muzzle()+Delta*.5,Delta.Rotation());
+        BeamRoot->SetRelativeScale3D({Delta.Size()/100.,1.,1.});
     }
 }

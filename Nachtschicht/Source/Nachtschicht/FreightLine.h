@@ -5,6 +5,8 @@
 #include "FreightLine.generated.h"
 
 struct FGondola;
+struct FDroneReserve;
+class USoundBase;
 
 UCLASS()
 class AFreightLine : public AActor
@@ -14,10 +16,21 @@ class AFreightLine : public AActor
 public:
     AFreightLine();
     void Present(const FGondola& Ride);
+    void PlayShot(FVector Origin) const;
+    FVector DroneLocation() const { return Interceptor->GetComponentLocation(); }
     FVector DockLocation(bool bSummit) const;
     FVector CarLocation() const { return Car->GetComponentLocation(); }
 
 private:
+    void PresentReserve(const FDroneReserve& Reserve);
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Interceptor;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Jets;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> BeamRoot;
+    UPROPERTY()
+    TObjectPtr<USoundBase> Report;
     UPROPERTY()
     TObjectPtr<USceneComponent> Piston;
     UPROPERTY()

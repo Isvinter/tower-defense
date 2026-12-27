@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DroneReserve.h"
 
 // A batch reserves its input until completion, including across manual stops.
 // Delivered is cumulative, so neither loading a save nor stopping the winch
@@ -54,6 +55,10 @@ struct FGondola
     double FillTime = 0.;
     int32 Received = 0; // cumulative at pipe outlet, including any imported 4a stock
     FCondensateRefinery Refinery;
+    FDroneReserve Reserve;
+
+    int32 TankFuel() const { return bEnabled ? Reserve.Fuel(Refinery.Fuel) : 0; }
+    bool LaunchDrone() { return bEnabled && Reserve.Launch(Refinery.Fuel); }
 
     int32 CompletedTrips() const { return FMath::FloorToInt(Clock/Cycle); }
     double LegTime() const { return Clock - CompletedTrips()*Cycle; }
@@ -79,6 +84,7 @@ struct FGondola
     void Advance(double Seconds)
     {
         if (!bEnabled) return;
+        Reserve.Advance(Seconds);
         // Stop at each handoff. A dispatch can unblock the pump, and a pipe
         // delivery can start loading, even within a single large update.
         while (Seconds>1.e-9)
@@ -116,12 +122,13 @@ struct FGondola
     bool Valid(double MissionTime) const
     {
         if (!bEnabled) return !bPaused && Clock==0. && !bPumpOff && !Received && !FillTime &&
-            !Refinery.bPaused && !Refinery.Fuel && !Refinery.Remaining;
+            !Refinery.bPaused && !Refinery.Fuel && !Refinery.Remaining && !Reserve.Flights && Reserve.Valid(0,0.);
         if (!(Clock>=0. && Clock<=MissionTime+1.e-6 && FillTime>=0. && FillTime<Fill) ||
             Received<0 || Received>Capacity+MissionTime/Fill+1.e-6) return false;
         if (!(Refinery.Remaining>=0. && Refinery.Remaining<=Refinery.Duration) ||
             Refinery.Fuel<0 || Refinery.Fuel>Delivered()/Refinery.Cost || SummitStock()<0) return false;
-        return Valley()>=0 && Valley()<=Capacity && (!Full() || FillTime==0.) &&
+        return Reserve.Valid(Refinery.Fuel,MissionTime) &&
+            Valley()>=0 && Valley()<=Capacity && (!Full() || FillTime==0.) &&
             (LegTime()==0. || LegTime()>=Depart || Valley()>=Load);
     }
 };
