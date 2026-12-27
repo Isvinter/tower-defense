@@ -148,6 +148,12 @@ void AAlienRunner::Restore(int32 NewMaxHealth)
     HitTime = -1.f;
 }
 
+void AAlienRunner::ResumeHealth(int32 SavedHealth, float DeadTime)
+{
+    Health = SavedHealth;
+    HitTime = IsAlive() ? -1.f : GetWorld()->GetTimeSeconds()-DeadTime;
+}
+
 void AAlienRunner::ApplyHit(int32 Damage)
 {
     if (!IsAlive() || Damage <= 0) return;

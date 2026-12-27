@@ -1,4 +1,5 @@
 #include "Autocannon.h"
+#include "RampCheckpoint.h"
 #include "StandardAmmo.h"
 
 #include "AlienRunner.h"
@@ -116,6 +117,20 @@ void AAutocannon::ResetWeapon()
     UpdateEffects(0.f);
     Lamp->SetVisibility(bEnabled);
     Status = bEnabled ? EFireControl::Standby : EFireControl::Offline;
+}
+
+void AAutocannon::CaptureGun(FGunCheckpoint& State) const
+{
+    State = {Turntable->GetRelativeRotation(),Elevation->GetRelativeRotation(),ShotsFired,BurstCount,Cooldown};
+}
+
+void AAutocannon::RestoreGun(const FGunCheckpoint& State)
+{
+    Turntable->SetRelativeRotation(State.Yaw);
+    Elevation->SetRelativeRotation(State.Pitch);
+    ShotsFired = State.Shots;
+    BurstCount = State.Burst;
+    Cooldown = State.Cooldown;
 }
 
 void AAutocannon::SetEnabled(bool bNewEnabled)

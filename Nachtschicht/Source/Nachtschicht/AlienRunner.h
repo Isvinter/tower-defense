@@ -20,6 +20,7 @@ public:
     FVector GetAimPoint() const;
     static FVector AimAlongRoute(const USplineComponent& Route, float Distance);
     void ApplyHit(int32 Damage);
+    void ResumeHealth(int32 SavedHealth, float DeadTime);
     void Restore(int32 NewMaxHealth = 100);
     int32 GetHealth() const { return Health; }
     int32 GetMaxHealth() const { return MaxHealth; }

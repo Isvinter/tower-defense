@@ -259,6 +259,8 @@ void ARampHUD::DrawHUD()
     }
     Prompt += Pilot && Pilot->IsOverview() ? TEXT("      [B]  Zum Piloten")
                                            : (bReady ? TEXT("      [B]  Bauplanung") : TEXT("      [B]  Überblick"));
+    if (!Trial->IsDrill() && Trial->IsRunning()) Prompt += TEXT("      [F6]  Speichern");
+    if (Trial->HasCheckpoint()) Prompt += TEXT("      [F7]  Laden");
     if (FPlatformProperties::RequiresCookedData()) Prompt += TEXT("      [ESC]  Beenden");
     GetTextSize(Prompt, Width, Height, Font, FontScale);
     const float Fit = FMath::Clamp((Canvas->SizeX - 48*Scale) / Width, .1f, 1.f);
@@ -266,6 +268,14 @@ void ARampHUD::DrawHUD()
     const float Left = (Canvas->SizeX - Width) * .5f;
     DrawRect(Panel, Left - 18*Scale, Canvas->SizeY - 65*Scale, Width + 36*Scale, 41*Scale);
     DrawText(Prompt, Text, Left, Canvas->SizeY - 53*Scale, Font, FontScale*Fit);
+
+    if (!Trial->GetSaveNotice().IsEmpty())
+    {
+        GetTextSize(Trial->GetSaveNotice(),Width,Height,Font,FontScale);
+        const float X = (Canvas->SizeX-Width)*.5f;
+        DrawRect(Panel,X-16*Scale,Canvas->SizeY-115*Scale,Width+32*Scale,40*Scale);
+        DrawText(Trial->GetSaveNotice(),Text,X,Canvas->SizeY-104*Scale,Font,FontScale);
+    }
 
     // Keep an unobtrusive bearing on the runner even when the valley is off screen.
     if (!bPlanning && !bTracking && Trial->IsRunning() && Trial->GetRunner()->IsAlive() && Pilot && !Pilot->GetAim().Target.IsValid())

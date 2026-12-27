@@ -201,9 +201,14 @@ void ARampEncounter::UpdatePreview()
     FWallPlan& Plan = Preview.Emplace();
     Plan.Cell = FIntVector(FMath::RoundToInt(Local.X/100.), FMath::RoundToInt(Local.Y/100.), 0);
     Plan.bAlong = bAlong;
+    ComputeCrossings(Plan);
+    bValidCell = FreeCell(Plan);
+}
+
+void ARampEncounter::ComputeCrossings(FWallPlan& Plan) const
+{
     Plan.Crossings[0] = Crossing(*Route,Plan);
     Plan.Crossings[1] = Crossing(*Bypass,Plan);
-    bValidCell = FreeCell(Plan);
 }
 
 void ARampEncounter::PlaceWall()
@@ -301,17 +306,23 @@ void ARampEncounter::AdvanceOrder(float Seconds)
         }
     }
 
-    const FTransform Local(FRotator(0,Job.Plan.bAlong ? 90 : 0,0),Job.Plan.Center());
-    auto* Body = GetWorld()->SpawnActor<AValleyWall>(AValleyWall::StaticClass(),Local * GetActorTransform());
-    if (!Body) return;
-    auto& Wall = Walls.AddDefaulted_GetRef();
-    Wall.Plan = Job.Plan;
-    Wall.Target.Sections.Add(Body);
-    Wall.Target.Restore();
+    if (!AddWall(Job.Plan)) return;
     Drone->Finish();
     Order.Reset();
     CloseWallMode();
     RefreshCoverage();
+}
+
+bool ARampEncounter::AddWall(const FWallPlan& Plan)
+{
+    const FTransform Local(FRotator(0,Plan.bAlong ? 90 : 0,0),Plan.Center());
+    auto* Body = GetWorld()->SpawnActor<AValleyWall>(AValleyWall::StaticClass(),Local * GetActorTransform());
+    if (!Body) return false;
+    auto& Wall = Walls.AddDefaulted_GetRef();
+    Wall.Plan = Plan;
+    Wall.Target.Sections.Add(Body);
+    Wall.Target.Restore();
+    return true;
 }
 
 void ARampEncounter::UpdateDrone(float Seconds)

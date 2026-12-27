@@ -616,6 +616,45 @@ Bei 60 FPS bestanden alle 22 Projekttests mit NullRHI, die neun Außenpostentest
   -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 ```
 
+<a id="spielstand"></a>
+### 3g · Speichern und Laden auf der Rampe
+
+**Bedienung.** **F6** speichert eine laufende Welle mit oder ohne Außenposten. Der Einzeltest und die Bauplanung vor dem Start sind ausgenommen. **F7** funktioniert auch nach einem Neustart, mitten im Kampf und in der Auswertung. Die Welle läuft nach dem Laden direkt weiter. **R** lässt die Datei unangetastet. Der Hinweis am unteren Bildschirmrand zeigt den Zeitpunkt der Aufnahme oder eine Fehlermeldung. F5 und F9 sind in dieser Unreal-Installation bereits für Debugansicht und Screenshot belegt.
+
+**Datei.** Ein einzelner lokaler Speicherplatz liegt unter `Saved/SaveGames/Rampe.sav` im jeweiligen Projektverzeichnis. Im Linux-Paket ist das `Linux/Nachtschicht/Saved/SaveGames/Rampe.sav`. Editor und jedes separat entpackte Spiel haben eigene Verzeichnisse. Automatisierte Tests verwenden ausschließlich `Saved/Automation/Rampe.sav`.
+
+**Format.** Der [Spielstand](Nachtschicht/Source/Nachtschicht/RampCheckpoint.cpp) enthält eine Kennung für die Rampe, Versionsnummer 1, die Werte für den Spielablauf und eine CRC-Prüfsumme gegen versehentliche Beschädigung. Die Dateigröße ist auf 32 KiB begrenzt. Beim Speichern wird zuerst eine temporäre Datei im selben Verzeichnis geschrieben. Unter Linux ersetzt das abschließende Umbenennen den bisherigen Stand. Beim Laden liest das Spiel in eine separate Datenstruktur. Es prüft unter anderem die Version, die Anzahl der Einträge, Platznummern, Frachtzeiten und die Bilanzen von Erz und Munition, bevor es die aktuelle Welle ersetzt. Eine Migration zwischen Formatversionen gibt es bisher nicht.
+
+**Wiederherstellung.** Die [Rundensteuerung](Nachtschicht/Source/Nachtschicht/RampSave.cpp) verwendet für diese feste Karte die Nummern der Turmplätze und Fundamente, die Reihenfolge der Mauersegmente und die Startreihenfolge der Gegner. Referenzen auf laufende Unreal-Objekte stehen nicht in der Datei.
+
+| Bereich | Gespeicherte Werte und Verhalten beim Laden |
+|---|---|
+| Kampf | Zeit bis zum nächsten Start, Restzeit des Simulationsschritts, Tor und Kern, Brecher, Gegnerleben, Weg, Strecke und Bissfortschritt. Die Türme behalten Ausrichtung, Salvenstand, Ladepause und Patronen. |
+| Bau | Zellen und Orientierung der Mauern, Strukturpunkte, Bauauftrag, Druckfortschritt und Rückflug. Die Wegkreuzungen werden aus den Plänen neu berechnet. Die Drohne am Außenposten verwendet den ursprünglichen Startpunkt des Baupakets. |
+| Versorgung | Stromtrasse mit Masten und Schaltzustand, Lager, Bohrer, Fracht im Anzug, Banduhr und absolute Ankunftszeiten auf dieser Uhr. Die Strecke wird aus dem Fundament neu aufgebaut. Das Laden löst keine Lieferung aus. |
+| Verarbeitung | Freies und reserviertes Erz, verbleibende Zeit bis zum Guss, Barren, Pressenfortschritt, Munitionsreserve und Nachladungen. |
+| Pilot | Position, Bewegung, Kameramodus, Zoom, Sprungzustand, Abklingzeiten und Treffer. Maustasten, unbestätigte Bauvorschauen und kurzlebige Effekte werden verworfen. Der Rundenvergleich bleibt an die Sitzung gebunden. |
+
+**Vergleichstest.** Der [Transporttest](Nachtschicht/Source/Nachtschicht/Tests/CheckpointTest.cpp) speichert zunächst während eines Gusses und überschreibt den Stand während des Pressens. Zwei Kisten stehen auf dem Band, der Pilot trägt Erz und der Bohrer ist abgeschaltet. Eine veränderte Testdatei wird ohne Verlust der laufenden Welle abgewiesen. Der Test lässt den ursprünglichen Versuch zu Ende laufen, wechselt Turmaufstellung und Gegnerwahl und lädt dann die Datei. Die erste Kiste wird bei Erreichen ihrer Ankunftszeit genau einmal gutgeschrieben.
+
+| Simulierte FPS | Speicherzeit | Erz geliefert am Ende | Nachgeladen | Magazinreste A / B | Kernpunkte | Wellenende |
+|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 26,567 s | 8 | 108 | 60 / 72 | 60 | 49,867 s |
+| 60 | 26,500 s | 8 | 108 | 60 / 72 | 60 | 49,867 s |
+| 120 | 26,467 s | 8 | 108 | 60 / 72 | 60 | 49,867 s |
+
+Die Resultate stimmen jeweils vor und nach dem Laden überein. Für die Messung startet der Pilot direkt am Messpunkt. Der [Mauertest](Nachtschicht/Source/Nachtschicht/Tests/BuildSaveTest.cpp) speichert bei 16,533 s während einer Reparatur. Nach dem Entfernen der ursprünglichen Mauer stellt das Laden die offene Bresche und den Druckauftrag wieder her. Bei 60 FPS blockiert das Segment ab 19,117 s wieder den Weg.
+
+Alle 24 Projekttests bestanden mit NullRHI bei 60 FPS. Die elf Außenpostentests bestanden zusätzlich bei 30 und 120 FPS sowie im gepackten Linux-Spiel mit Vulkan bei 1440 × 810 und 60 FPS. Der zweite Prozess lud die 957 Byte große Testdatei aus dem ersten Lauf und erreichte dieselben Bestände und dasselbe Wellenende.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-3g/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -ResumeRampTest -ExecCmds="Automation RunTests Nachtschicht.Outpost.Checkpoint;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

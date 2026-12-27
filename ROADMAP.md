@@ -2,9 +2,23 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Aus Erz wird jetzt Standardmunition. Die Presse neben der Schmelze verarbeitet einen Barren zu 60 Schuss, die Türme melden sich ab halbem Magazin. [Munition und Vergleich](TDD.md#standardmunition) · [Stromleitung](TDD.md#stromleitung) · [Schmelze](TDD.md#schmelze) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Eine laufende Welle lässt sich mit **F6** speichern und mit **F7** fortsetzen. [Spielstand und Prüfläufe](TDD.md#spielstand) · [Standardmunition](TDD.md#standardmunition) · [Stromleitung](TDD.md#stromleitung) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3f Standardmunition**
+**Spieltest · 3g Speichern und Laden**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3g/Linux/Nachtschicht.sh
+```
+
+1. **1** und **2** für A+B. Am Start **E** fürs Baupaket, dann **Leertaste**. Mit **S+D** bis zum Knick und mit **W+D** über den Steg zum Messmast laufen. Drei Sekunden im Kreis bleiben, mit **E** bauen.
+2. Mit **L** und **Enter** die Stromleitung anschließen. Sobald mindestens eine Kiste fährt, **C** zum Anhalten des Bandes und **P** zum Abschalten des Bohrers drücken. Die Position der Kisten und den Bohrfortschritt merken.
+3. **F6** speichert die laufende Welle. Die Bestätigung zeigt die Zeit der Aufnahme. Es gibt einen lokalen Speicherplatz. Erneutes Speichern ersetzt den bisherigen Stand.
+4. Zum Vergleich mit **P** und **C** den Betrieb wieder aufnehmen. Nach dem Wellenende, nach **R** oder direkt nach einem Neustart desselben Spiels mit **F7** laden. Die Welle läuft sofort weiter. Band und Bohrer stehen wieder still, die Kisten warten an der gespeicherten Stelle.
+5. Mit **P** und **C** wieder einschalten. Die erste Kiste darf den gelieferten Bestand genau einmal erhöhen. Auch bei einem erneuten Laden bleibt die Datei unverändert.
+
+Der Einzeltest mit **V** und die Planung vor dem Start erzeugen keinen neuen Spielstand. Die Speicherdatei im Linux-Paket liegt unter `Linux/Nachtschicht/Saved/SaveGames/Rampe.sav`. Der Editor verwendet sein eigenes Projektverzeichnis.
+
+**Früherer Spieltest · 3f Standardmunition**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3f/Linux/Nachtschicht.sh
@@ -190,9 +204,11 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 3g Speichern und Laden**
+**Vorschlag für 3h · Kollision am Förderband**
 
-Einen Spielstand mit Erz auf dem Band testen. Nach dem Laden sollen Trasse, Bohrfortschritt, Fracht, Schmelze, Werkstatt und Turmmagazine erhalten bleiben. Die nächste Kiste darf der Basis genau einmal gutgeschrieben werden.
+Beim Test von 3f konnte der Pilot durch das Band laufen. In 3g haben die Bandteile und Kisten weiterhin keine Kollision. Als Nächstes einfache Kollisionskörper für die feste Trasse und den Wareneingang prüfen. Der Steg soll an beiden Standorten in beide Richtungen passierbar bleiben. Bauen, Zurücksetzen und Laden mit dem Piloten am Band mitprüfen.
+
+**Offener Grafikfehler** · Schon in 3f meldet das Linux-Paket beim Stromausfall für `M_Ember` das fehlende Material-Flag `InstancedStaticMeshes`. Die Signalleuchten an den Masten können dadurch das Standardmaterial zeigen. Das HUD zeigt den Schaltzustand weiterhin an.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -234,7 +250,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 3d · Schmelze und Legierungen | Aus zwei Erz entsteht in drei Sekunden ein Legierungsbarren. |
 | ☑ | 3e · Stromleitung | Die Leitung versorgt den Bohrer. Bei Stromausfall bleibt sein Fortschritt erhalten. |
 | ☑ | 3f · Standardmunition | Die erste Legierung führt zu automatischem Munitionsnachschub. |
-| ☐ | 3g · Speichern und Laden | Beim Laden mitten im Transport bleiben Fracht und alle Vorräte erhalten. |
+| ☑ | 3g · Speichern und Laden | Beim Laden mitten im Transport bleiben Fracht und alle Vorräte erhalten. |
+| ☐ | 3h · Förderbandkollision (Vorschlag) | Die feste Trasse hat eine erkennbare Grenze und lässt den Steg passierbar. |
 
 ## Danach
 

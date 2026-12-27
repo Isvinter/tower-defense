@@ -1,4 +1,5 @@
 #include "NachtschichtPilot.h"
+#include "RampCheckpoint.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -163,6 +164,48 @@ bool ANachtschichtPilot::ReturnToStart()
         return true;
     }
     return false;
+}
+
+void ANachtschichtPilot::CapturePilot(FPilotCheckpoint& State) const
+{
+    State.Location = GetActorLocation();
+    State.Rotation = GetActorRotation();
+    State.Velocity = GetVelocity();
+    State.bFalling = GetCharacterMovement()->IsFalling();
+    State.bLeaping = bLeaping;
+    State.bOverview = IsOverview();
+    State.bTracking = IsTracking();
+    State.PilotZoom = IsOverview() ? PreviousDistance : DesiredDistance;
+    State.Zoom = DesiredDistance;
+    State.LeapCooldown = LeapCooldown;
+    State.ShotDelay = ShotDelay;
+    State.Shots = Shots;
+    State.Hits = Hits;
+    State.Kills = Kills;
+}
+
+void ANachtschichtPilot::RestorePilot(const FPilotCheckpoint& State)
+{
+    // Do not replay held triggers or a pending leap on the load key.
+    ResetEquipment();
+    auto* Movement = GetCharacterMovement();
+    Movement->ClearAccumulatedForces();
+    Movement->StopMovementImmediately();
+    SetActorLocationAndRotation(State.Location,State.Rotation,false,nullptr,ETeleportType::TeleportPhysics);
+    if (State.bLeaping)
+    {
+        Leap.Velocity = State.Velocity;
+        BeginLeap();
+    }
+    Movement->SetMovementMode(State.bFalling || State.bLeaping ? MOVE_Falling : MOVE_Walking);
+    Movement->Velocity = State.Velocity;
+    LeapCooldown = State.LeapCooldown;
+    ShotDelay = State.ShotDelay;
+    Shots = State.Shots;
+    Hits = State.Hits;
+    Kills = State.Kills;
+    PreviousDistance = State.PilotZoom;
+    CameraArm->TargetArmLength = DesiredDistance = State.Zoom;
 }
 
 void ANachtschichtPilot::FellOutOfWorld(const UDamageType& DamageType)

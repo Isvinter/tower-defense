@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "NachtschichtPilot.generated.h"
 
+struct FPilotCheckpoint;
 class AAlienRunner;
 class ARampEncounter;
 class UPointLightComponent;
@@ -58,6 +59,8 @@ public:
     void UpdateControls(const ARampEncounter& Trial, float Seconds);
     void StepCannon(float Seconds);
     void ResetEquipment();
+    void CapturePilot(FPilotCheckpoint& State) const;
+    void RestorePilot(const FPilotCheckpoint& State);
 #if WITH_DEV_AUTOMATION_TESTS
     // Headless runs have no hardware pointer.
     TOptional<FVector> TestAimPoint;
