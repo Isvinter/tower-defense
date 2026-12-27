@@ -55,6 +55,6 @@ struct FRampCheckpoint
     bool Read();
 
 private:
-    void Serialize(FArchive& Ar);
+    void Serialize(FArchive& Ar, uint32 Version);
     bool Valid() const;
 };

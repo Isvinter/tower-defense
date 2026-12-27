@@ -10,7 +10,7 @@
 namespace
 {
     constexpr uint32 RampMagic = 0x4e535250;
-    constexpr uint32 RampVersion = 1;
+    constexpr uint32 RampVersion = 2;
     constexpr int32 MaxSaveBytes = 32768;
 
     // Reject oversized counts before allocating or indexing any data from disk.
@@ -47,7 +47,7 @@ bool FRampCheckpoint::Write()
     FMemoryWriter Writer(Bytes,true);
     uint32 Magic = RampMagic, Version = RampVersion;
     Writer << Magic << Version;
-    Serialize(Writer);
+    Serialize(Writer,Version);
     uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
     Writer << Checksum;
     if (Writer.IsError() || Bytes.Num()>MaxSaveBytes) return false;
@@ -69,16 +69,16 @@ bool FRampCheckpoint::Read()
     FMemoryReader Reader(Bytes,true);
     uint32 Magic = 0, Version = 0, Checksum = 0;
     Reader << Magic << Version;
-    if (Magic!=RampMagic || Version!=RampVersion) return false;
+    if (Magic!=RampMagic || Version<1 || Version>RampVersion) return false;
     Reader.Seek(Size-4);
     Reader << Checksum;
     if (Checksum!=FCrc::MemCrc32(Bytes.GetData(),Bytes.Num()-4)) return false;
     Reader.Seek(8);
-    Serialize(Reader);
+    Serialize(Reader,Version);
     return !Reader.IsError() && Reader.Tell()==Size-4 && Valid();
 }
 
-void FRampCheckpoint::Serialize(FArchive& Ar)
+void FRampCheckpoint::Serialize(FArchive& Ar, uint32 Version)
 {
     uint8 PhaseCode = uint8(Phase);
     Ar << PhaseCode << Remainder << NextLaunch << Animation << Gate << Core << Lead << WaveSize;
@@ -129,6 +129,8 @@ void FRampCheckpoint::Serialize(FArchive& Ar)
     else Order.Reset();
     Ar << ReturnTime;
     if (ReturnTime>=0.) SerializePlan(Ar,ReturnFrom);
+    if (Version>=2) Ar << M.Gondola.bEnabled << M.Gondola.bPaused << M.Gondola.Clock;
+    else M.Gondola = {};
 }
 
 bool FRampCheckpoint::Valid() const
@@ -146,6 +148,7 @@ bool FRampCheckpoint::Valid() const
         !(M.Time>=0. && M.Time<86400.) || !(Remainder>=0. && Remainder<1.) ||
         !FMath::IsFinite(NextLaunch) || M.OutpostSite<0 || M.OutpostSite>1 ||
         (M.BuildStartedAt && !M.bOutpost) || (M.StationAt && !M.BuildStartedAt)) return false;
+    if (!M.Gondola.Valid(M.Time) || (M.Gondola.bEnabled && (M.bOutpost || M.Scan || M.SampleAt))) return false;
     if (M.Power.Points.Num()==1 || (M.Power.Installed() && !M.StationAt) ||
         (M.bIsolated && !M.Power.Installed())) return false;
     if (M.Power.Installed())

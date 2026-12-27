@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Gondola.h"
 #include "OreProduction.h"
 #include "PowerRoute.h"
 #include "RampEncounter.generated.h"
@@ -10,6 +11,7 @@ struct FRampCheckpoint;
 class AAlienRunner;
 class AAutocannon;
 class AConstructionDrone;
+class AFreightLine;
 class AOreOutpost;
 class AOreConveyor;
 class ABaseSmelter;
@@ -66,6 +68,7 @@ struct FRampMission
     FTurretMagazine Magazines[SiteCount];
     bool bShortLoad = false;
     int32 StartingRounds() const { return bShortLoad ? FTurretMagazine::ShortLoad : FTurretMagazine::Capacity; }
+    FGondola Gondola;
     FOreProduction Ore;
     FPowerRoute Power;
     bool bIsolated = false;
@@ -83,7 +86,11 @@ struct FRampMission
     int32 Breaches = 0;
     int32 Rebuilt = 0;
     bool HasSample() const { return Scan >= Duration; }
-    bool ObjectiveDone() const { return bOutpost ? StationAt > 0. : HasSample(); }
+    bool ObjectiveDone() const
+    {
+        if (Gondola.bEnabled) return Gondola.Summit()>0;
+        return bOutpost ? StationAt > 0. : HasSample();
+    }
     bool ChoosingSite() const { return bOutpost && HasSample() && !BuildStartedAt; }
     bool AwaitingActivation() const
     {
@@ -213,6 +220,7 @@ public:
     bool AtStorage(const ANachtschichtPilot* Pilot) const;
     bool CanDeliver(const ANachtschichtPilot* Pilot) const;
     const AOreOutpost* GetOutpost() const;
+    const AFreightLine* GetFreightLine() const;
     const AOreConveyor* GetConveyor() const;
     bool IsRouting() const { return Draft.Installed(); }
     const FPowerRoute& GetDraft() const { return Draft; }
@@ -270,6 +278,7 @@ private:
     void ToggleBreaker();
     void ToggleRebuild();
     void Interact();
+    void ToggleGondola();
     void ToggleConveyor();
     void ToggleLoad();
     void ToggleRouting();
@@ -373,6 +382,8 @@ private:
     TObjectPtr<ABaseSmelter> Smelter;
     UPROPERTY(Transient)
     TObjectPtr<AOutpostCable> Cable;
+    UPROPERTY(Transient)
+    TObjectPtr<AFreightLine> FreightLine;
     FPowerRoute Draft;
     TOptional<FVector> PoleCursor;
     FRampMission Mission;
