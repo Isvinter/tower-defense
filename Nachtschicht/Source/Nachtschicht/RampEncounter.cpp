@@ -495,7 +495,7 @@ void ARampEncounter::Interact()
         Mission.BuildStartedAt = Mission.Time;
         Pilot->CarryKit(false);
         Mission.KitOrigin = Pilot->GetActorLocation();
-        Outpost->Deploy(Mission.OutpostSite, Mission.KitOrigin);
+        DeployStation();
     }
     else if (IsRunning() && Mission.StationAt)
     {
@@ -605,7 +605,7 @@ void ARampEncounter::PrepareWave()
     Mission.bShortLoad = bShortLoad;
     Outpost->ResetSite(bCarry);
     Smelter->ResetPlant(bCarry);
-    if (Conveyor) Conveyor->SetActorHiddenInGame(true);
+    if (Conveyor) Conveyor->SetOnline(false);
     if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0)))
     {
         Pilot->CarryKit(bCarry);
@@ -723,7 +723,8 @@ void ARampEncounter::StepWave(float Seconds)
         if (!Mission.Powered()) Mission.UnpoweredSeconds += Seconds;
         Mission.Ore.Advance(Seconds,Mission.Powered());
     }
-    else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 && Outpost->Clear(Mission.OutpostSite))
+    else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 &&
+        Outpost->Clear(Mission.OutpostSite) && !Conveyor->OccupiedSection())
     {
         Mission.StationAt = Mission.Time;
         ActivateStation();
@@ -875,12 +876,19 @@ void ARampEncounter::Tick(float DeltaSeconds)
     UpdateStation();
 }
 
+void ARampEncounter::DeployStation()
+{
+    Outpost->Deploy(Mission.OutpostSite,Mission.KitOrigin);
+    if (!Conveyor) Conveyor = GetWorld()->SpawnActor<AOreConveyor>(GetActorLocation(),GetActorRotation());
+    const FVector Site = GetActorTransform().InverseTransformPosition(Outpost->Site(Mission.OutpostSite));
+    Conveyor->Prepare(Mission.OutpostSite,Site);
+}
+
 void ARampEncounter::ActivateStation()
 {
     Outpost->Activate();
-    if (!Conveyor) Conveyor = GetWorld()->SpawnActor<AOreConveyor>(GetActorLocation(),GetActorRotation());
-    const FVector Site = GetActorTransform().InverseTransformPosition(Outpost->Site(Mission.OutpostSite));
-    Mission.Ore.Belt.Travel = Conveyor->Connect(Mission.OutpostSite,Site);
+    Conveyor->SetOnline(true);
+    Mission.Ore.Belt.Travel = Conveyor->TravelTime();
 }
 
 void ARampEncounter::UpdateStation()

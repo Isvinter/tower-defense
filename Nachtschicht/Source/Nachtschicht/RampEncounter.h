@@ -255,6 +255,7 @@ private:
     void CaptureCheckpoint(FRampCheckpoint& Save, const ANachtschichtPilot& Pilot) const;
     void RestoreCheckpoint(const FRampCheckpoint& Save, ANachtschichtPilot& Pilot);
     void NotifySave(const FString& Text);
+    void DeployStation();
     void ActivateStation();
     void UpdateStation();
     void ComputeCrossings(FWallPlan& Plan) const;

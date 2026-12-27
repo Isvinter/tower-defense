@@ -1,8 +1,10 @@
 #include "OreConveyor.h"
 
 #include "OreProduction.h"
+#include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -34,6 +36,18 @@ AOreConveyor::AOreConveyor()
     Setup(Trim,GetRootComponent(),Amber.Object);
     Setup(Flow,GetRootComponent(),Ice.Object);
     Flow->SetCastShadow(false);
+    for (int32 I=0; I<RoutePoints; ++I)
+    {
+        auto* BoxBody = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Barrier%d"),I));
+        BoxBody->SetupAttachment(GetRootComponent());
+        BoxBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        BoxBody->SetCollisionResponseToAllChannels(ECR_Ignore);
+        BoxBody->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        BoxBody->SetGenerateOverlapEvents(false);
+        BoxBody->SetCanEverAffectNavigation(false);
+        BoxBody->CanCharacterStepUpOn = ECB_No;
+        Barriers.Add(BoxBody);
+    }
     for (int32 I=0; I<FOreBelt::Slots; ++I)
     {
         const FString Id = FString::FromInt(I);
@@ -89,18 +103,24 @@ double AOreConveyor::PredictTravel(int32 Site, FVector Station)
     return Layout(Site,Station,Preview)/FOreBelt::Speed;
 }
 
-double AOreConveyor::Connect(int32 Site, FVector Station)
+void AOreConveyor::Prepare(int32 Site, FVector Station)
 {
+    SetOnline(false);
     Tread->ClearInstances();
     Steel->ClearInstances();
     Trim->ClearInstances();
     Flow->ClearInstances();
     Length = Layout(Site,Station,Path);
+    check(Path.Num()==Barriers.Num());
     for (int32 I=1; I<Path.Num(); ++I)
     {
         const FVector Delta = Path[I]-Path[I-1];
         const double Span = Delta.Size();
         const FTransform Frame(Delta.Rotation(), Path[I-1]);
+        // From the bridge deck up to the trim. Overlap the ends like the tread.
+        auto* Barrier = Barriers[I-1].Get();
+        Barrier->SetBoxExtent({Span*.5+31.,84.5,58.});
+        Barrier->SetRelativeLocationAndRotation(Frame.TransformPosition({Span*.5,0,-32}),Frame.GetRotation());
         auto Section = [&](UInstancedStaticMeshComponent* Batch, FVector Center, FVector Size)
         {
             Batch->AddInstance(FTransform(FQuat::Identity,Center,Size/100.)*Frame);
@@ -136,6 +156,8 @@ double AOreConveyor::Connect(int32 Site, FVector Station)
     }
 
     // Receiving gate on the base deck, facing the last straight.
+    Barriers.Last()->SetBoxExtent({120,120,141.25});
+    Barriers.Last()->SetRelativeLocation(Path.Last()+FVector(-10,0,51.25));
     auto Dock = [&](UInstancedStaticMeshComponent* Batch, FVector Offset, FVector Size)
     {
         Batch->AddInstance(FTransform(FQuat::Identity,Path.Last()+Offset,Size/100.));
@@ -153,7 +175,27 @@ double AOreConveyor::Connect(int32 Site, FVector Station)
     for (int32 I=0; I<FMath::CeilToInt(Length/460.); ++I)
         Flow->AddInstance(FTransform::Identity);
     LastClock = -1.;
-    SetActorHiddenInGame(false);
+}
+
+// Check the same volumes that will block movement, while they are still disabled.
+const UBoxComponent* AOreConveyor::OccupiedSection() const
+{
+    for (const UBoxComponent* Barrier : Barriers)
+        if (GetWorld()->OverlapAnyTestByObjectType(Barrier->GetComponentLocation(),Barrier->GetComponentQuat(),
+            FCollisionObjectQueryParams(ECC_Pawn),FCollisionShape::MakeBox(Barrier->GetScaledBoxExtent())))
+            return Barrier;
+    return nullptr;
+}
+
+void AOreConveyor::SetOnline(bool bOnline)
+{
+    SetActorHiddenInGame(!bOnline);
+    for (UBoxComponent* Barrier : Barriers)
+        Barrier->SetCollisionEnabled(bOnline ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+double AOreConveyor::TravelTime() const
+{
     return Length/FOreBelt::Speed;
 }
 

@@ -2,9 +2,20 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Eine laufende Welle lässt sich mit **F6** speichern und mit **F7** fortsetzen. [Spielstand und Prüfläufe](TDD.md#spielstand) · [Standardmunition](TDD.md#standardmunition) · [Stromleitung](TDD.md#stromleitung) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Der Pilot stößt jetzt an die Schienen des Förderbands und an den Wareneingang. Der Steg bleibt für beide Standorte in beide Richtungen frei. [Kollision und Prüfläufe](TDD.md#bandkollision) · [Spielstand](TDD.md#spielstand) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3g Speichern und Laden**
+**Spieltest · 3h Kollision am Förderband**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-3h/Linux/Nachtschicht.sh
+```
+
+1. **1** und **2** für A+B, **E** fürs Baupaket, **Leertaste** zum Start. Mit **S+D** bis zum Knick und **W+D** über den Steg zum Messmast laufen. Drei Sekunden im Kreis bleiben und mit **E** am Erzfeld bauen.
+2. Direkt mit **S+A** ein Stück zurück auf den Steg laufen. Mit **W+A** an den inneren Rand gehen. Stehst du nach fünf Sekunden auf der Trasse, markiert eine rote Linie die belegte Fläche. Mit **S+D** zur Stegmitte zurückgehen. Die Drohne schließt den Bau selbstständig ab.
+3. **L** und **Enter** schließen die Stromleitung an. Gegen die Schiene laufen und mit **C** das Band anhalten. Der Anzug bleibt an der Schiene stehen. **F6** speichert, **R** entfernt die Trasse, **F7** bringt dich ans stehende Band zurück.
+4. Mit **C** wieder einschalten. Über die Stegmitte mit **S+A** bis zum Knick und **W+A** an der Warenannahme vorbei zum Kern laufen. Danach den Hinweg wiederholen. Mit **R** neu starten und vor dem Bau mit **Q** die Felsnische wählen. Diesmal verläuft das Band außen.
+
+**Früherer Spieltest · 3g Speichern und Laden**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3g/Linux/Nachtschicht.sh
@@ -204,11 +215,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Vorschlag für 3h · Kollision am Förderband**
+**Nächster Schritt · 4a Erste Frachtgondel**
 
-Beim Test von 3f konnte der Pilot durch das Band laufen. In 3g haben die Bandteile und Kisten weiterhin keine Kollision. Als Nächstes einfache Kollisionskörper für die feste Trasse und den Wareneingang prüfen. Der Steg soll an beiden Standorten in beide Richtungen passierbar bleiben. Bauen, Zurücksetzen und Laden mit dem Piloten am Band mitprüfen.
-
-**Offener Grafikfehler** · Schon in 3f meldet das Linux-Paket beim Stromausfall für `M_Ember` das fehlende Material-Flag `InstancedStaticMeshes`. Die Signalleuchten an den Masten können dadurch das Standardmaterial zeigen. Das HUD zeigt den Schaltzustand weiterhin an.
+Eine Gondel mit Kondensat vom Pumpgrund zum Sattel fahren lassen. Bei der Abfahrt wechselt die Ladung vom Talstationslager in die Gondel. Erst bei Ankunft steigt der Vorrat am Sattel. Die erste Fahrt auch mit einem Spielstand mitten über der Schlucht prüfen.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -251,13 +260,12 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 3e · Stromleitung | Die Leitung versorgt den Bohrer. Bei Stromausfall bleibt sein Fortschritt erhalten. |
 | ☑ | 3f · Standardmunition | Die erste Legierung führt zu automatischem Munitionsnachschub. |
 | ☑ | 3g · Speichern und Laden | Beim Laden mitten im Transport bleiben Fracht und alle Vorräte erhalten. |
-| ☐ | 3h · Förderbandkollision (Vorschlag) | Die feste Trasse hat eine erkennbare Grenze und lässt den Steg passierbar. |
+| ☑ | 3h · Förderbandkollision | Die feste Trasse hat eine erkennbare Grenze und lässt den Steg passierbar. |
 
 ## Danach
 
 | Meilenstein | Erster kleiner Schritt | Spielbarer Abschluss |
 |---|---|---|
-| 3 · Außenposten | Der Pilot vermisst eine Erzquelle und setzt den Stationskern. | Die erste Erzlieferung führt zu automatischem Munitionsnachschub. Laden mitten im Transport erhält alle Bestände. |
 | 4 · Versorgung | Eine beladene Gondel fährt vom Pumpgrund zum Sattel. | Stromleitung und Seilbahn lassen sich getrennt unterbrechen. Akku und Drohnenreserve sichern die Stellung ohne Eingriff. |
 | 5 · Drei Nächte | Im Labor die erste Probe analysieren und eine Technik der Stufe II freischalten. | Eine ruhige Nacht, eine Verteidigung und eine freiwillige Tiefbohrung spielen. Beim ersten Regentest bleiben Ziele und Brennpunkte lesbar. |
 

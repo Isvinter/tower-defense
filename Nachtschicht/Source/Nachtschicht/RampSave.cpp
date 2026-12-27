@@ -168,7 +168,7 @@ void ARampEncounter::RestoreCheckpoint(const FRampCheckpoint& Save, ANachtschich
 
     Outpost->ResetSite(Mission.bOutpost);
     Smelter->ResetPlant(Mission.bOutpost);
-    if (Mission.BuildStartedAt) Outpost->Deploy(Mission.OutpostSite,Mission.KitOrigin);
+    if (Mission.BuildStartedAt) DeployStation();
     if (Mission.StationAt) ActivateStation();
     if (Mission.Power.Installed())
     {

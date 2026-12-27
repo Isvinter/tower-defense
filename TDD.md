@@ -496,7 +496,7 @@ Alle drei Durchgänge endeten mit vier Erz im Stationslager, leerem Anzug und zw
 
 ### Erste automatische Erzlieferung · Schritt 3c
 
-**Standortwahl.** Auf `L_Rampe` schließt das Baupaket den Stationskern automatisch an den Wareneingang der Basis an. [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) verwendet für Vorschau, Bandsegmente und Kisten dieselben Streckenpunkte. Die Trassen verlaufen auf unterschiedlichen Seiten des Stegs. Mit **B** lässt sich nach dem Bau die gesamte Strecke überblicken. Für diesen Versuchsaufbau sind die Trassen fest vorgegeben. Die Bandgeometrie hat keine Kollision und nimmt keinen Schaden.
+**Standortwahl.** Auf `L_Rampe` schließt das Baupaket den Stationskern automatisch an den Wareneingang der Basis an. [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) verwendet für Vorschau, Bandsegmente und Kisten dieselben Streckenpunkte. Die Trassen verlaufen auf unterschiedlichen Seiten des Stegs. Mit **B** lässt sich nach dem Bau die gesamte Strecke überblicken. Für diesen Versuchsaufbau sind die Trassen fest vorgegeben. Ab [3h](#bandkollision) blockieren die Schienen und der Wareneingang den Piloten. Die Anlage nimmt weiterhin keinen Schaden.
 
 | Standort | Strecke | Fahrzeit bei 7,5 m/s | Erste Ankunft ab Inbetriebnahme ohne Pause |
 |---|---:|---:|---:|
@@ -649,6 +649,33 @@ Alle 24 Projekttests bestanden mit NullRHI bei 60 FPS. Die elf Außenpostentests
 
 ```bash
 game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-3g/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -OutpostScreenshots -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=60 -ResumeRampTest -ExecCmds="Automation RunTests Nachtschicht.Outpost.Checkpoint;Quit"
+```
+
+<a id="bandkollision"></a>
+### 3h · Kollision am Förderband
+
+**Bau.** Beim Aussetzen des Baupakets bereitet [AOreConveyor](Nachtschicht/Source/Nachtschicht/OreConveyor.cpp) die gewählte Strecke verdeckt vor. Fünf gedrehte Quader folgen den geraden Abschnitten bis zur Oberkante der Schienen. Ein sechster umschließt den Wareneingang. Die Anlage prüft nach fünf Sekunden dieselben sechs Volumen auf Belegung. Steht der Pilot im Weg, zeichnet das HUD den Umriss des belegten Abschnitts rot auf den Boden. Sobald der Weg frei ist, geht die Station innerhalb der laufenden Auftragsfrist automatisch in Betrieb.
+
+**Bewegung.** Die Quader blockieren nur den Kanal `Pawn`. Der Anzug kann an der Schiene entlanglaufen. Kameraführung und Sichtlinien bleiben unverändert. Die Kisten haben weiterhin keine eigene Kollision. **C** stoppt die Fracht, die Schienen bleiben fest. **R** entfernt auch die Kollisionskörper. Beim Laden entsteht die Geometrie aus der Standortwahl. Erst eine aktive Station schaltet die Sperren ein. Das Dateiformat bleibt bei Version 1.
+
+**Prüflauf.** [Nachtschicht.Outpost.BeltCollision](Nachtschicht/Source/Nachtschicht/Tests/BeltCollisionTest.cpp) stellt den Piloten während des Baus zuerst an die innere Schiene, im zweiten Versuch in den äußeren Wareneingang. Er speichert die blockierte Baustelle, gibt sie frei und lädt den Stand erneut. Nach der Inbetriebnahme läuft der Pilot vom Depot zum Messpunkt und wieder zurück. Der Test fährt den Anzug quer gegen die Schiene, hält das Band an und prüft nach Speichern, Reset und Laden Position und Kollision. Die Mitte des Anzugs bleibt dabei 1,77 m von der Bandmitte entfernt. Das entspricht der halben Schienenbreite zuzüglich 92 cm Kapselradius.
+
+| Simulierte FPS | Erzfeld hin / zurück | Felsnische hin / zurück |
+|---:|---:|---:|
+| 30 | 12,067 / 11,533 s | 12,067 / 11,600 s |
+| 60 | 12,067 / 11,583 s | 12,017 / 11,583 s |
+| 120 | 12,050 / 11,575 s | 12,017 / 11,600 s |
+
+Alle 25 Projekttests bestanden mit NullRHI bei 60 FPS, die zwölf Außenpostentests zusätzlich bei 30 und 120 FPS. Im Linux-Paket mit Vulkan bei 1440 × 810 und 60 FPS bestanden alle zwölf Außenpostentests. Nach einem Prozessneustart ergab der Spielstand bei 26,500 s erneut acht gelieferte Erzeinheiten, 108 nachgeladene Patronen und 60 Kernpunkte bei Wellenende nach 49,867 s.
+
+**Mastsignale.** Bei abgeschalteter Leitung verwenden die [Masten](Nachtschicht/Source/Nachtschicht/OutpostCable.cpp) nun das bernsteinfarbene Material `MI_Amber`. Im Spielbild `PowerOff.png` sind die gelben Mastköpfe bei dunkler Leitung sichtbar. Die in 3g reproduzierte Warnung über das fehlende Material-Flag `InstancedStaticMeshes` von `M_Ember` blieb aus.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-3h/Linux/Nachtschicht.sh
 "$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
   -UseFixedTimeStep -fps=60 -OutpostScreenshots -ExecCmds="Automation RunTests Nachtschicht.Outpost;Quit"
 "$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
