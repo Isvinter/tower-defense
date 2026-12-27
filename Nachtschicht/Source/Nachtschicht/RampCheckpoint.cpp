@@ -10,7 +10,7 @@
 namespace
 {
     constexpr uint32 RampMagic = 0x4e535250;
-    constexpr uint32 RampVersion = 1;
+    constexpr uint32 RampVersion = 3;
     constexpr int32 MaxSaveBytes = 32768;
 
     // Reject oversized counts before allocating or indexing any data from disk.
@@ -47,7 +47,7 @@ bool FRampCheckpoint::Write()
     FMemoryWriter Writer(Bytes,true);
     uint32 Magic = RampMagic, Version = RampVersion;
     Writer << Magic << Version;
-    Serialize(Writer);
+    Serialize(Writer,Version);
     uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
     Writer << Checksum;
     if (Writer.IsError() || Bytes.Num()>MaxSaveBytes) return false;
@@ -69,16 +69,16 @@ bool FRampCheckpoint::Read()
     FMemoryReader Reader(Bytes,true);
     uint32 Magic = 0, Version = 0, Checksum = 0;
     Reader << Magic << Version;
-    if (Magic!=RampMagic || Version!=RampVersion) return false;
+    if (Magic!=RampMagic || Version<1 || Version>RampVersion) return false;
     Reader.Seek(Size-4);
     Reader << Checksum;
     if (Checksum!=FCrc::MemCrc32(Bytes.GetData(),Bytes.Num()-4)) return false;
     Reader.Seek(8);
-    Serialize(Reader);
+    Serialize(Reader,Version);
     return !Reader.IsError() && Reader.Tell()==Size-4 && Valid();
 }
 
-void FRampCheckpoint::Serialize(FArchive& Ar)
+void FRampCheckpoint::Serialize(FArchive& Ar, uint32 Version)
 {
     uint8 PhaseCode = uint8(Phase);
     Ar << PhaseCode << Remainder << NextLaunch << Animation << Gate << Core << Lead << WaveSize;
@@ -109,7 +109,7 @@ void FRampCheckpoint::Serialize(FArchive& Ar)
     for (auto& Mag : M.Magazines)
         Ar << Mag.Rounds << Mag.Received << Mag.LastDelivery << Mag.DeliveredAt;
 
-    if (!ResizeForArchive(Ar,Enemies,12)) return;
+    if (!ResizeForArchive(Ar,Enemies,Version>=3 ? FRampMission::LongCount : 12)) return;
     for (auto& Enemy : Enemies)
         Ar << Enemy.Health << Enemy.Distance << Enemy.Bite << Enemy.Walk << Enemy.Impact << Enemy.Dead << Enemy.bEast;
     if (!ResizeForArchive(Ar,Walls,ARampEncounter::WallBudget)) return;
@@ -129,6 +129,22 @@ void FRampCheckpoint::Serialize(FArchive& Ar)
     else Order.Reset();
     Ar << ReturnTime;
     if (ReturnTime>=0.) SerializePlan(Ar,ReturnFrom);
+    if (Version>=2) Ar << M.Gondola.bEnabled << M.Gondola.bPaused << M.Gondola.Clock;
+    else M.Gondola = {};
+    if (Version>=3)
+    {
+        Ar << M.Gondola.bPumpOff << M.Gondola.FillTime << M.Gondola.Received;
+        for (auto& Mag : M.Magazines) Ar << Mag.SparesUsed;
+    }
+    else
+    {
+        // 4a started with eight units already delivered to the valley.
+        M.Gondola.Received = M.Gondola.bEnabled ? M.Gondola.Capacity : 0;
+        M.Gondola.FillTime = 0.;
+        M.Gondola.bPumpOff = false;
+        for (auto& Mag : M.Magazines) Mag.SparesUsed = 0;
+    }
+    if (Ar.IsLoading()) M.bLongWave = Version>=3 && WaveSize==FRampMission::LongCount;
 }
 
 bool FRampCheckpoint::Valid() const
@@ -139,13 +155,14 @@ bool FRampCheckpoint::Valid() const
     const auto& S = O.Smelter;
     const auto& Belt = O.Belt;
     if (Phase<ERampPhase::Approach || Phase>ERampPhase::AwaitSample ||
-        !Enemies.IsValidIndex(Lead) || Enemies.Num()>WaveSize || WaveSize>12 ||
+        !Enemies.IsValidIndex(Lead) || Enemies.Num()>WaveSize || (M.bLongWave ? WaveSize!=M.LongCount : WaveSize>12) ||
         Sites[0]<0 || Sites[0]>=Sites[1] || Sites[1]>=M.SiteCount ||
         Gate<0 || Core<=0 || Pilot.Location.ContainsNaN() || Pilot.Velocity.ContainsNaN() ||
         Pilot.Rotation.ContainsNaN() || !(Pilot.Zoom>=1800.f && Pilot.Zoom<=22000.f) ||
         !(M.Time>=0. && M.Time<86400.) || !(Remainder>=0. && Remainder<1.) ||
         !FMath::IsFinite(NextLaunch) || M.OutpostSite<0 || M.OutpostSite>1 ||
         (M.BuildStartedAt && !M.bOutpost) || (M.StationAt && !M.BuildStartedAt)) return false;
+    if (!M.Gondola.Valid(M.Time) || (M.Gondola.bEnabled && (M.bOutpost || M.Scan || M.SampleAt))) return false;
     if (M.Power.Points.Num()==1 || (M.Power.Installed() && !M.StationAt) ||
         (M.bIsolated && !M.Power.Installed())) return false;
     if (M.Power.Installed())
@@ -176,9 +193,10 @@ bool FRampCheckpoint::Valid() const
     for (int32 I=0; I<ARampEncounter::Budget; ++I)
     {
         const auto& Mag = M.Magazines[Sites[I]];
-        if (Mag.Rounds<0 || Mag.Rounds>Mag.Capacity || Mag.Received<0 || Guns[I].Shots<0 ||
+        if (Mag.SparesUsed<0 || Mag.SparesUsed>(M.bLongWave ? Mag.LongWaveSpares : 0) ||
+            Mag.Rounds<0 || Mag.Rounds>Mag.Capacity || Mag.Received<0 || Guns[I].Shots<0 ||
             Guns[I].Yaw.ContainsNaN() || Guns[I].Pitch.ContainsNaN() || !FMath::IsFinite(Guns[I].Cooldown) ||
-            int64(Mag.Rounds)+Guns[I].Shots!=int64(M.StartingRounds())+Mag.Received) return false;
+            int64(Mag.Rounds)+Guns[I].Shots!=int64(M.StartingRounds())+Mag.Received+Mag.SparesUsed*Mag.Capacity) return false;
         Issued += Mag.Received;
     }
     if (Issued!=W.Issued()) return false;

@@ -1,6 +1,7 @@
 #include "RampHUD.h"
 
 #include "AlienRunner.h"
+#include "FreightLine.h"
 #include "Autocannon.h"
 #include "NachtschichtPilot.h"
 #include "OreOutpost.h"
@@ -82,7 +83,8 @@ void ARampHUD::DrawHUD()
         {
         case ERampPhase::Ready:    Status = Trial->HasBreaker() ? TEXT("BRECHER   /   BEREIT") : TEXT("LÄUFER   /   BEREIT"); break;
         case ERampPhase::AwaitSample: Status = TEXT("WELLE ABGEWEHRT"); break;
-        case ERampPhase::TimedOut: Status = Trial->GetMission().bOutpost ? TEXT("BAUZEIT ABGELAUFEN") : TEXT("PROBE VERPASST"); break;
+        case ERampPhase::TimedOut: Status = Trial->GetMission().Gondola.bEnabled ? TEXT("LIEFERUNG VERPASST") :
+            Trial->GetMission().bOutpost ? TEXT("BAUZEIT ABGELAUFEN") : TEXT("PROBE VERPASST"); break;
         case ERampPhase::Approach: Status = Trial->GetRunner()->IsBreaker() ? TEXT("BRECHER IM ANMARSCH") : TEXT("LÄUFER IM ANMARSCH"); break;
         case ERampPhase::BiteGate: Status = TEXT("TOR UNTER ANGRIFF"); break;
         case ERampPhase::Breach:   Status = TEXT("TOR DURCHBROCHEN"); break;
@@ -228,6 +230,32 @@ void ARampHUD::DrawHUD()
             ARampEncounter::RepairBudget-M.Rebuilt,ARampEncounter::RepairBudget) : TEXT("Wiederaufbau aus");
         DrawText((bReady ? TEXT("[H]    ") : TEXT("")) + Repair,Trial->AutoRebuild() ? Ice : Muted,
             41*Scale,(Top+39)*Scale,Font,FontScale);
+    }
+    if (!Trial->IsDrill() && (bReady || (Trial->IsRunning() && Trial->GetMission().bLongWave)))
+    {
+        const auto& M = Trial->GetMission();
+        const float Top = bReady ? 600.f : 592.f;
+        const float X = 22*Scale;
+        DrawRect(Panel,X,Top*Scale,344*Scale,67*Scale);
+        DrawRect(Ice,X,Top*Scale,3*Scale,67*Scale);
+        if (bReady)
+        {
+            DrawText(M.bLongWave ? TEXT("[U]   Lange Welle    ·    ca. 3 min") :
+                TEXT("[U]   Kurze Welle    ·    ca. 50 s"),Ice,41*Scale,(Top+10)*Scale,Font,FontScale);
+            DrawText(M.bLongWave ? TEXT("40 Gegner   /   3 Ersatzmagazine je Turm") :
+                TEXT("Für mehr Zeit mit U wechseln"),Text,41*Scale,(Top+37)*Scale,Font,FontScale*.93f);
+        }
+        else
+        {
+            const int32 Elapsed = int32(M.Time);
+            DrawText(FString::Printf(TEXT("LANGE WELLE    /    %02d:%02d"),Elapsed/60,Elapsed%60),
+                Ice,41*Scale,(Top+10)*Scale,Font,FontScale);
+            FString Spares = TEXT("Ersatzmagazine");
+            for (int32 I=0; I<M.SiteCount; ++I)
+                if (Trial->IsBuilt(I)) Spares += FString::Printf(TEXT("     %c   %d"),'A'+I,
+                    FTurretMagazine::LongWaveSpares-M.Magazines[I].SparesUsed);
+            DrawText(Spares,Text,41*Scale,(Top+37)*Scale,Font,FontScale);
+        }
     }
     FString Prompt = Phase == ERampPhase::Ready ? TEXT("[LEERTASTE]  Angriff starten") : TEXT("[R]  Zurücksetzen");
     if (bReady)
@@ -565,9 +593,17 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     const bool bWalls = Trial.GetResult()->bWall || (Previous.IsSet() && Previous->bWall);
     const bool bStation = Trial.GetResult()->Mission.bOutpost || (Previous.IsSet() && Previous->Mission.bOutpost);
     const float StationRow = bWalls ? 350.f : 325.f;
-    const float Height = (StationRow - 14.f + (bStation ? 250.f : 0.f))*S;
+    const bool bFreight = Trial.GetResult()->Mission.Gondola.bEnabled ||
+        (Previous.IsSet() && Previous->Mission.Gondola.bEnabled);
+    const float FreightRow = StationRow + (bStation ? 250.f : 0.f);
+    const float Height = (FreightRow - 14.f + (bFreight ? 50.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
+    if (bFreight)
+    {
+        Label(TEXT("Kondensat oben"),17,FreightRow,Ice);
+        Label(TEXT("In der Gondel"),17,FreightRow+25,Muted);
+    }
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
     if (bStation)
     {
@@ -599,7 +635,12 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(Wave.Sites, X, 75, Tint);
         Label(Wave.Outcome == ERampPhase::Victory ? TEXT("Sieg") :
               Wave.Outcome == ERampPhase::TimedOut ? TEXT("Zeit abgel.") : TEXT("Verloren"), X, 100, Outcome);
-        Label(M.HasSample() ? Time(M.SampleAt) : FString(TEXT("fehlt")), X, 125, Tint);
+        Label(M.HasSample() ? Time(M.SampleAt) : FString(M.Gondola.bEnabled ? TEXT("–") : TEXT("fehlt")), X, 125, Tint);
+        if (bFreight && M.Gondola.bEnabled)
+        {
+            Label(FString::FromInt(M.Gondola.Summit()),X,FreightRow,bCurrent ? Ice : Tint);
+            Label(FString::FromInt(M.Gondola.Cargo()),X,FreightRow+25,Tint);
+        }
         Label(Wave.bDefenseEnabled ? FString::Printf(TEXT("%d / %d"), Wave.GateCoverage, ARampEncounter::Budget)
                                     : FString(TEXT("Türme aus")), X, 150, Tint);
         Label(M.GateBreaker ? Time(M.GateLostAt) : FString(TEXT("gehalten")), X, 175, Tint);
@@ -807,7 +848,7 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     const bool bDone = Mission.ObjectiveDone();
     const auto* Pilot = Cast<ANachtschichtPilot>(PlayerOwner->GetPawn());
     const bool bChoose = Mission.ChoosingSite() && Trial.AtScanner(Pilot);
-    const double Seconds = FMath::Max(0., FRampMission::Window - Mission.Time);
+    const double Seconds = FMath::Max(0., Mission.Deadline() - Mission.Time);
     const FLinearColor Green(.15f, 1.f, .52f);
     const FLinearColor Color = bDone ? Green : (Seconds <= 10. ? Alarm : Ice);
     UFont* Font = GEngine->GetMediumFont();
@@ -827,6 +868,76 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     if (Trial.GetResult().IsSet())
     {
         DrawResults(Trial, S, FontScale);
+        return;
+    }
+    if (Mission.Gondola.bEnabled)
+    {
+        const auto& Ride = Mission.Gondola;
+        const float X = Canvas->SizeX - 346*S;
+        const FLinearColor Tint = Ride.bPaused ? Amber : Ice;
+        const float H = bReady ? 146 : 321;
+        DrawRect(Panel,X,22*S,324*S,H*S);
+        DrawRect(Tint,X,22*S,3*S,H*S);
+        auto Row = [&](const FString& Value, float Y, FLinearColor Ink)
+        {
+            DrawText(Value,Ink,X+16*S,Y*S,Font,FontScale);
+        };
+        Row(TEXT("KONDENSAT    /    SEILBAHN"),36,Tint);
+        if (bReady)
+        {
+            Row(TEXT("Pumpgrund zum Sattel"),66,Text);
+            Row(FString::Printf(TEXT("1 Ladung in %d s und Kern halten"),int32(Mission.Deadline())),95,Text);
+            Row(TEXT("[K]   Zurück zum Probenauftrag"),125,Amber);
+            return;
+        }
+        if (Pilot && Pilot->IsOverview())
+        {
+            for (bool bSummit : {true,false})
+            {
+                const FVector Dock = Project(Trial.GetFreightLine()->DockLocation(bSummit));
+                if (Dock.Z<=0.) continue;
+                const FString Name = bSummit ? TEXT("SATTEL") : TEXT("PUMPGRUND");
+                float Width, Height;
+                GetTextSize(Name,Width,Height,Font,FontScale*.85f);
+                const float Left = Dock.X-Width*.5f;
+                const float Top = Dock.Y+96*S;
+                if (Top+Height>Canvas->SizeY-120*S || Left<10*S || Left+Width>Canvas->SizeX-10*S) continue;
+                DrawRect(Panel,Left-9*S,Top-5*S,Width+18*S,Height+10*S);
+                DrawText(Name,Ice,Left,Top,Font,FontScale*.85f);
+            }
+        }
+        const double T = Ride.LegTime();
+        const TCHAR* State = Ride.Waiting() ? TEXT("Wartet auf Ladung") : T<Ride.Depart ? TEXT("Beladen") :
+            T<Ride.Arrive ? TEXT("Bergfahrt") : T<Ride.Return ? TEXT("Am Sattel") : TEXT("Leerfahrt");
+        const double Next = T<Ride.Depart ? Ride.Depart : T<Ride.Arrive ? Ride.Arrive :
+            T<Ride.Return ? Ride.Return : Ride.Cycle;
+        if (Ride.bPaused) Row(TEXT("Seilbahn angehalten"),65,Tint);
+        else if (Ride.Waiting()) Row(State,65,Tint);
+        else Row(FString::Printf(TEXT("%s    ·    noch %.1f s"),State,Next-T).Replace(TEXT("."),TEXT(",")),65,Tint);
+        DrawRect(Muted,X+19*S,99*S,282*S,2*S);
+        DrawRect(Tint,X+(14+280*(1.-Ride.Position()))*S,94*S,12*S,12*S);
+        Row(FString::Printf(TEXT("Sattel   %d       Gondel   %d       Tal   %d"),
+            Ride.Summit(),Ride.Cargo(),Ride.Valley()),119,Text);
+        Row(bDone ? TEXT("Geliefert   ·   Kern verteidigen") :
+            FString::Printf(TEXT("Lieferfrist    ·    noch %d s"),int32(FMath::CeilToInt(Seconds))),151,bDone ? Green : Color);
+        Row(Ride.bPaused ? TEXT("[K]   Seilbahn starten") : TEXT("[K]   Seilbahn anhalten"),179,Amber);
+        DrawRect(Muted,X+16*S,207*S,290*S,S);
+        const FLinearColor PumpTint = Ride.bPumpOff || Ride.Full() ? Amber : Ice;
+        const TCHAR* Pump = Ride.Full() ? TEXT("Puffer voll") : Ride.InPipe() ? TEXT("Im Rohr") :
+            Ride.bPumpOff ? TEXT("Aus") : TEXT("Fördert");
+        Row(FString::Printf(TEXT("PUMPE    /    %s"),Pump),220,PumpTint);
+        Row(FString::Printf(TEXT("Talstation    %d / %d"),Ride.Valley(),Ride.Capacity),247,Text);
+        if (!Ride.Full() && (!Ride.bPumpOff || Ride.InPipe()))
+            DrawText(FString::Printf(TEXT("+1 in %.1f s"),Ride.Fill-Ride.FillTime).Replace(TEXT("."),TEXT(",")),
+                Text,X+198*S,247*S,Font,FontScale);
+        for (int32 I=0; I<Ride.Capacity; ++I)
+        {
+            const float Start = X+(16+I*36)*S;
+            DrawRect(FLinearColor(.08,.14,.18),Start,276*S,32*S,9*S);
+            const float Fraction = I<Ride.Valley() ? 1.f : I==Ride.Valley() ? Ride.FillTime/Ride.Fill : 0.;
+            if (Fraction>0) DrawRect(I<Ride.Valley() ? Ice : Amber,Start,276*S,Fraction*32*S,9*S);
+        }
+        Row(Ride.bPumpOff ? TEXT("[P]   Pumpe einschalten") : TEXT("[P]   Pumpe ausschalten"),302,PumpTint);
         return;
     }
     if (Mission.StationAt)
@@ -902,7 +1013,7 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
     }
 
     const float Left = Canvas->SizeX - 346*S;
-    const float PanelHeight = bReady && Mission.bOutpost ? 168.f : bReady || bChoose ? 138.f : 109.f;
+    const float PanelHeight = bReady ? 168.f : bChoose ? 138.f : 109.f;
     DrawRect(Panel, Left, 22*S, 324*S, PanelHeight*S);
     DrawRect(Color, Left, 22*S, 3*S, PanelHeight*S);
     auto Label = [&](const FString& Value, float Y, FLinearColor Tint)
@@ -916,8 +1027,10 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         if (Mission.bOutpost)
             Label(FString::Printf(TEXT("[N]   Startmunition    ·    %d je Turm"),Mission.StartingRounds()),152,
                 Mission.bShortLoad ? Amber : Ice);
+        else Label(TEXT("[K]   Gondelauftrag am Pumpgrund"),152,Ice);
         Label(Mission.bOutpost ? TEXT("Außenposten am Gegenhang") : TEXT("Zum Messpunkt am Gegenhang"), 65, Text);
-        Label(Mission.bOutpost ? TEXT("3 s Scan + 5 s Bau   /   60 s Zeit") : TEXT("3 s im Kreis bleiben   /   60 s Zeit"), 94, Muted);
+        Label(FString::Printf(TEXT("%s   /   %d s Zeit"), Mission.bOutpost ?
+            TEXT("3 s Scan + 5 s Bau") : TEXT("3 s im Kreis bleiben"),int32(Mission.Deadline())),94,Muted);
         Label(Pilot && Pilot->AtDepot() ? (Mission.bOutpost ? TEXT("[E]   Baupaket zurücklegen") :
             TEXT("[E]   Baupaket für Außenposten")) : TEXT("Baupaket an der Basis wechseln"), 123, Amber);
         return;

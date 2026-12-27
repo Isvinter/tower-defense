@@ -2,9 +2,33 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Der Pilot stößt jetzt an die Schienen des Förderbands und an den Wareneingang. Der Steg bleibt für beide Standorte in beide Richtungen frei. [Kollision und Prüfläufe](TDD.md#bandkollision) · [Spielstand](TDD.md#spielstand) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Die Pumpe versorgt die Talstation über ein Rohr. Im Gondelauftrag lassen dir 40 Läufer rund drei Minuten zum Ausprobieren. [Pumpe und lange Welle](TDD.md#kondensatpumpe) · [Spielstand](TDD.md#spielstand) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 3h Kollision am Förderband**
+**Spieltest · 4b Kondensatpumpe und Rohr**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-4b/Linux/Nachtschicht.sh
+```
+
+1. Mit **1** und **2** A+B wählen. Das Baupaket an der Basis lassen. **K** wählt den Gondelauftrag mit langer Welle. **U** wechselt vor dem Start zwischen 40 Läufern alle 4,25 Sekunden und 12 Läufern alle 3 Sekunden. Mit **Leertaste** starten.
+2. Beobachte das blaue Kondensat im Rohr. Alle vier Sekunden kommt ein Behälter an. Ohne Eingriff fährt die erste Ladung nach 18 Sekunden ab und erreicht nach 27 Sekunden den Sattel. Für den Sieg muss eine Lieferung innerhalb von 180 Sekunden ankommen und der Kern die Welle überstehen. In der kurzen Welle gilt eine Minute.
+3. Halte mit **K** die Seilbahn an. Bei acht Behältern im Tal stoppt die Pumpe automatisch. Mit **K** weiterfahren lassen. Sobald die Gondel die nächste Ladung mitnimmt, läuft die Pumpe wieder an.
+4. Schalte mit **P** die Pumpe aus. Was schon im Rohr ist, kommt noch an. Die Gondel fährt weiter, solange vier Behälter für eine Abfahrt bereitstehen. **P** schaltet die Pumpe wieder ein.
+5. **B** wechselt zwischen Pilot und Übersicht. Mit **F6** speichern und mit **F7** laden. **R** leert die Lager und behält die Auswahl bei. In der Planung schaltet **K** zurück zum Probenauftrag. Dort ist die lange Welle über **U** ebenfalls verfügbar.
+
+**Früherer Spieltest · 4a Erste Frachtgondel**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-4a/Linux/Nachtschicht.sh
+```
+
+1. **1** und **2** für A+B wählen. Das Baupaket an der Basis lassen. Mit **K** zum Gondelauftrag wechseln und mit **Leertaste** starten. Die Kamera zeigt beide Stationen. Für den Sieg muss eine Ladung innerhalb von 60 Sekunden ankommen und der Kern die Welle überstehen.
+2. Rechts im Pumpgrund stehen acht blaue Behälter. Nach zwei Sekunden gehen vier davon auf die Gondel. Links am Sattel bleibt der Vorrat bis zur Ankunft bei null.
+3. Über der Schlucht **K** zum Anhalten und **F6** zum Speichern drücken. Die Welle läuft weiter. Mit **K** weiterfahren lassen. Bei der Ankunft wechselt der Bestand am Sattel auf vier. Die Gondel kehrt leer zurück.
+4. **F7** lädt die angehaltene Gondel mit ihrer Ladung. Mit **K** wieder starten. Nach der ersten Lieferung müssen wieder vier Behälter oben stehen, nach der zweiten acht. Mit **B** zwischen Pilot und Streckenübersicht wechseln.
+5. **R** stellt beide Ladungen im Tal bereit. In der Planung schaltet **K** zurück zum Probenauftrag. Dort lässt sich mit **E** wieder das Baupaket für den Erzaußenposten aufnehmen.
+
+**Früherer Spieltest · 3h Kollision am Förderband**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-3h/Linux/Nachtschicht.sh
@@ -215,9 +239,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Nächster Schritt · 4a Erste Frachtgondel**
+**Vorschlag für 4c · Raffinerie am Sattel**
 
-Eine Gondel mit Kondensat vom Pumpgrund zum Sattel fahren lassen. Bei der Abfahrt wechselt die Ladung vom Talstationslager in die Gondel. Erst bei Ankunft steigt der Vorrat am Sattel. Die erste Fahrt auch mit einem Spielstand mitten über der Schlucht prüfen.
+Die Raffinerie soll aus je zwei gelieferten Einheiten Kondensat eine Einheit Treibstoff herstellen. Bei unterbrochener Seilbahn soll sichtbar bleiben, wie lange der Vorrat am Sattel reicht.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -261,6 +285,14 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 | ☑ | 3f · Standardmunition | Die erste Legierung führt zu automatischem Munitionsnachschub. |
 | ☑ | 3g · Speichern und Laden | Beim Laden mitten im Transport bleiben Fracht und alle Vorräte erhalten. |
 | ☑ | 3h · Förderbandkollision | Die feste Trasse hat eine erkennbare Grenze und lässt den Steg passierbar. |
+
+## Meilenstein 4 · Versorgung
+
+| Erledigt | Schritt | Woran der Fortschritt sichtbar wird |
+|---|---|---|
+| ☑ | 4a · Erste Frachtgondel | Die Gondel fährt beladen zum Sattel und leer zurück. Beim Laden über der Schlucht bleibt die Fracht erhalten. |
+| ☑ | 4b · Kondensatpumpe und Rohr | Die Pumpe füllt das Lager der Talstation, hält bei vollem Puffer an und läuft nach der Abfahrt wieder an. |
+| ☐ | 4c · Raffinerie am Sattel (Vorschlag) | Die erste Ladung reicht für zwei Einheiten Treibstoff. |
 
 ## Danach
 

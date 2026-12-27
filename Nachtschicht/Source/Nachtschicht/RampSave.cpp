@@ -40,7 +40,7 @@ void ARampEncounter::QuickLoad()
 {
     auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this,0));
     FRampCheckpoint Save;
-    if (!Pilot || !Save.Read() || Save.WaveSize!=WaveSize || Save.Core>Core.MaxHealth || Save.Gate>Gate.MaxHealth)
+    if (!Pilot || !Save.Read() || Save.WaveSize!=(Save.Mission.bLongWave ? FRampMission::LongCount : WaveSize) || Save.Core>Core.MaxHealth || Save.Gate>Gate.MaxHealth)
     {
         NotifySave(TEXT("Kein gültiger Spielstand gefunden"));
         return;
@@ -70,7 +70,7 @@ void ARampEncounter::CaptureCheckpoint(FRampCheckpoint& Save, const ANachtschich
     Save.Gate = Gate.Health;
     Save.Core = Core.Health;
     Save.Lead = Lead;
-    Save.WaveSize = WaveSize;
+    Save.WaveSize = Total();
     Save.bDefense = bDefenseEnabled;
     Save.bBreaker = bBreaker;
     Save.bRebuild = bAutoRebuild;

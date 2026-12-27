@@ -8,6 +8,7 @@
 #include "OreOutpost.h"
 #include "OreConveyor.h"
 #include "BaseSmelter.h"
+#include "FreightLine.h"
 #include "OutpostCable.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
@@ -105,12 +106,13 @@ void ARampEncounter::BeginPlay()
         return;
     }
 
-    for (int32 I = 0; I < WaveSize; ++I)
+    for (int32 I = 0; I < FRampMission::LongCount; ++I)
     {
         Runners.AddDefaulted_GetRef().Actor = GetWorld()->SpawnActor<AAlienRunner>();
     }
     Spare = GetWorld()->SpawnActor<AAlienBreaker>();
     Spare->SetActorHiddenInGame(true);
+    FreightLine = GetWorld()->SpawnActor<AFreightLine>(GetActorLocation(),GetActorRotation());
     Outpost = GetWorld()->SpawnActor<AOreOutpost>(GetScanCenter(), GetActorRotation());
     const FVector Foundry = GetActorTransform().TransformPosition({580,3340,800});
     Smelter = GetWorld()->SpawnActor<ABaseSmelter>(Foundry, GetActorRotation());
@@ -137,6 +139,8 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::H, IE_Pressed, this, &ARampEncounter::ToggleRebuild);
         InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ARampEncounter::ToggleWallMode);
         InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
+        InputComponent->BindKey(EKeys::U, IE_Pressed, this, &ARampEncounter::ToggleWaveLength);
+        InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ARampEncounter::ToggleGondola);
         InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ARampEncounter::ToggleConveyor);
         InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ARampEncounter::ToggleLoad);
         InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ARampEncounter::ToggleRouting);
@@ -264,6 +268,9 @@ void ARampEncounter::StartAttack()
     for (int32 Site : Built) Mission.Magazines[Site].Rounds = Mission.StartingRounds();
     LaunchRunner();
     Phase = ERampPhase::Approach;
+    if (Mission.Gondola.bEnabled)
+        if (auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this,0)))
+            ShowBattlefield(*Pilot);
 }
 
 void ARampEncounter::LaunchRunner()
@@ -274,7 +281,7 @@ void ARampEncounter::LaunchRunner()
     Runner.Actor->SetActorHiddenInGame(false);
     if (Runner.bDetour) ++Mission.East;
     else ++Mission.Direct;
-    NextLaunch += SpawnInterval;
+    NextLaunch += Mission.bLongWave ? FRampMission::LongInterval : SpawnInterval;
     // Leave a construction window between the advance group and reinforcements.
     if (bBreaker && Launched == 4) NextLaunch += 7.;
 }
@@ -304,7 +311,9 @@ void ARampEncounter::ToggleFocus()
 void ARampEncounter::ShowBattlefield(ANachtschichtPilot& Pilot) const
 {
     // Include the outer conveyor bend on the near side of the bridge.
-    if (Mission.StationAt) Pilot.ShowOverview(GetActorTransform().TransformPosition({1050,250,375}),18700.f);
+    if (Mission.Gondola.bEnabled && Phase!=ERampPhase::Ready)
+        Pilot.ShowOverview(GetActorTransform().TransformPosition({-2670,-200,370}),11200.f);
+    else if (Mission.StationAt) Pilot.ShowOverview(GetActorTransform().TransformPosition({1050,250,375}),18700.f);
     else Pilot.ShowOverview(Route->Bounds.Origin);
 }
 
@@ -390,8 +399,13 @@ void ARampEncounter::UpdateImpact(float DeltaSeconds)
 
 void FRampMission::Advance(double Seconds, bool bInRange)
 {
-    const double Available = FMath::Clamp(Window - Time, 0., Seconds);
+    const double Available = FMath::Clamp(Deadline() - Time, 0., Seconds);
     Time += Seconds;
+    if (Gondola.bEnabled)
+    {
+        Gondola.Advance(Seconds);
+        return;
+    }
     if (HasSample()) return;
     Scan = bInRange ? Scan + Available : 0.;
     if (Scan >= Duration - 1.e-6)
@@ -405,7 +419,7 @@ ERampPhase FRampMission::Resolve(ERampPhase Combat, bool bCoreIntact, bool bClea
 {
     if (!bCoreIntact) return ERampPhase::Defeat;
     if (bDrill || ObjectiveDone()) return bCleared ? ERampPhase::Victory : Combat;
-    if (Time >= Window - 1.e-6) return ERampPhase::TimedOut;
+    if (Time >= Deadline() - 1.e-6) return ERampPhase::TimedOut;
     return bCleared ? ERampPhase::AwaitSample : Combat;
 }
 
@@ -482,7 +496,7 @@ void ARampEncounter::Interact()
 {
     auto* Pilot = Cast<ANachtschichtPilot>(UGameplayStatics::GetPlayerPawn(this, 0));
     if (!Pilot || bDrill) return;
-    if (Phase == ERampPhase::Ready && Pilot->AtDepot())
+    if (Phase == ERampPhase::Ready && Pilot->AtDepot() && !Mission.Gondola.bEnabled)
     {
         Mission.bOutpost = !Mission.bOutpost;
         Mission.bShortLoad = false;
@@ -508,6 +522,28 @@ void ARampEncounter::Interact()
 const AOreConveyor* ARampEncounter::GetConveyor() const
 {
     return Conveyor;
+}
+
+const AFreightLine* ARampEncounter::GetFreightLine() const
+{
+    return FreightLine;
+}
+
+void ARampEncounter::ToggleWaveLength()
+{
+    if (Phase==ERampPhase::Ready && !bDrill) Mission.bLongWave = !Mission.bLongWave;
+}
+
+void ARampEncounter::ToggleGondola()
+{
+    auto& Ride = Mission.Gondola;
+    if (Phase==ERampPhase::Ready && !bDrill && !Mission.bOutpost)
+    {
+        Ride.bEnabled = !Ride.bEnabled;
+        Mission.bLongWave = Ride.bEnabled;
+    }
+    else if (IsRunning() && Ride.bEnabled)
+        Ride.bPaused = !Ride.bPaused;
 }
 
 void ARampEncounter::ToggleLoad()
@@ -589,6 +625,11 @@ void ARampEncounter::ConfirmCable()
 
 void ARampEncounter::TogglePower()
 {
+    if (IsRunning() && Mission.Gondola.bEnabled)
+    {
+        Mission.Gondola.bPumpOff = !Mission.Gondola.bPumpOff;
+        return;
+    }
     if (!IsRunning() || IsRouting() || !Mission.Power.Installed()) return;
     Mission.bIsolated = !Mission.bIsolated;
     Cable->SetLive(Mission.Powered());
@@ -598,9 +639,13 @@ void ARampEncounter::PrepareWave()
 {
     Draft = {};
     if (Cable) Cable->SetActorHiddenInGame(true);
+    const bool bLong = !bDrill && Mission.bLongWave;
+    const bool bFreight = !bDrill && Mission.Gondola.bEnabled;
     const bool bCarry = !bDrill && Mission.bOutpost;
     const bool bShortLoad = bCarry && Mission.bShortLoad;
     Mission = {};
+    Mission.bLongWave = bLong;
+    Mission.Gondola.bEnabled = bFreight;
     Mission.bOutpost = bCarry;
     Mission.bShortLoad = bShortLoad;
     Outpost->ResetSite(bCarry);
@@ -723,7 +768,7 @@ void ARampEncounter::StepWave(float Seconds)
         if (!Mission.Powered()) Mission.UnpoweredSeconds += Seconds;
         Mission.Ore.Advance(Seconds,Mission.Powered());
     }
-    else if (Mission.AwaitingActivation() && Mission.Time <= FRampMission::Window + 1.e-6 &&
+    else if (Mission.AwaitingActivation() && Mission.Time <= Mission.Deadline() + 1.e-6 &&
         Outpost->Clear(Mission.OutpostSite) && !Conveyor->OccupiedSection())
     {
         Mission.StationAt = Mission.Time;
@@ -775,7 +820,14 @@ void ARampEncounter::StepWave(float Seconds)
     {
         AAutocannon* Gun = Turrets[Site];
         AAlienRunner* Target = Core.Health ? SelectTarget(*Gun) : nullptr;
-        Gun->UpdateWeapon(Seconds, Target, Mission.Magazines[Site]);
+        auto& Mag = Mission.Magazines[Site];
+        // The long playtest carries sealed spares, independent of the ore press.
+        if (Mission.bLongWave && !Mag.Rounds && Mag.SparesUsed<Mag.LongWaveSpares)
+        {
+            Mag.Rounds = Mag.Capacity;
+            ++Mag.SparesUsed;
+        }
+        Gun->UpdateWeapon(Seconds, Target, Mag);
     }
 
     if (Mission.StationAt && bDefenseEnabled && Core.Health && Built.Num()==Budget)
@@ -893,6 +945,7 @@ void ARampEncounter::ActivateStation()
 
 void ARampEncounter::UpdateStation()
 {
+    FreightLine->Present(Mission.Gondola);
     if (Mission.StationAt)
     {
         if (Mission.Powered())

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Gondola.h"
 #include "OreProduction.h"
 #include "PowerRoute.h"
 #include "RampEncounter.generated.h"
@@ -10,6 +11,7 @@ struct FRampCheckpoint;
 class AAlienRunner;
 class AAutocannon;
 class AConstructionDrone;
+class AFreightLine;
 class AOreOutpost;
 class AOreConveyor;
 class ABaseSmelter;
@@ -54,7 +56,10 @@ enum class ERampPhase : uint8
 // Sample time is independent of whether any runners are still alive.
 struct FRampMission
 {
-    static constexpr double Window = 60.;
+    static constexpr int32 LongCount = 40;
+    static constexpr double LongInterval = 4.25;
+    bool bLongWave = false;
+    double Deadline() const { return bLongWave ? 180. : 60.; }
     static constexpr double Duration = 3.;
     static constexpr double BuildDuration = 5.;
     bool bOutpost = false;
@@ -66,6 +71,7 @@ struct FRampMission
     FTurretMagazine Magazines[SiteCount];
     bool bShortLoad = false;
     int32 StartingRounds() const { return bShortLoad ? FTurretMagazine::ShortLoad : FTurretMagazine::Capacity; }
+    FGondola Gondola;
     FOreProduction Ore;
     FPowerRoute Power;
     bool bIsolated = false;
@@ -83,7 +89,11 @@ struct FRampMission
     int32 Breaches = 0;
     int32 Rebuilt = 0;
     bool HasSample() const { return Scan >= Duration; }
-    bool ObjectiveDone() const { return bOutpost ? StationAt > 0. : HasSample(); }
+    bool ObjectiveDone() const
+    {
+        if (Gondola.bEnabled) return Gondola.Summit()>0;
+        return bOutpost ? StationAt > 0. : HasSample();
+    }
     bool ChoosingSite() const { return bOutpost && HasSample() && !BuildStartedAt; }
     bool AwaitingActivation() const
     {
@@ -193,7 +203,7 @@ public:
     const TArray<FRampRunner>& GetRunners() const { return Runners; }
     int32 GetLaunched() const { return Launched; }
     int32 GetRemaining() const { return Total() - Killed; }
-    int32 Total() const { return bDrill ? 1 : WaveSize; }
+    int32 Total() const { return bDrill ? 1 : Mission.bLongWave ? FRampMission::LongCount : WaveSize; }
     bool IsDrill() const { return bDrill; }
     bool HasBreaker() const { return bBreaker; }
     bool AutoRebuild() const { return bAutoRebuild; }
@@ -213,6 +223,7 @@ public:
     bool AtStorage(const ANachtschichtPilot* Pilot) const;
     bool CanDeliver(const ANachtschichtPilot* Pilot) const;
     const AOreOutpost* GetOutpost() const;
+    const AFreightLine* GetFreightLine() const;
     const AOreConveyor* GetConveyor() const;
     bool IsRouting() const { return Draft.Installed(); }
     const FPowerRoute& GetDraft() const { return Draft; }
@@ -270,6 +281,8 @@ private:
     void ToggleBreaker();
     void ToggleRebuild();
     void Interact();
+    void ToggleWaveLength();
+    void ToggleGondola();
     void ToggleConveyor();
     void ToggleLoad();
     void ToggleRouting();
@@ -373,6 +386,8 @@ private:
     TObjectPtr<ABaseSmelter> Smelter;
     UPROPERTY(Transient)
     TObjectPtr<AOutpostCable> Cable;
+    UPROPERTY(Transient)
+    TObjectPtr<AFreightLine> FreightLine;
     FPowerRoute Draft;
     TOptional<FVector> PoleCursor;
     FRampMission Mission;
