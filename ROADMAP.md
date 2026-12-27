@@ -2,9 +2,21 @@
 
 [Spielidee und Regeln](GDD.md) · [Technischer Entwurf und Testprotokoll](TDD.md)
 
-**Stand vom 27. Dezember 2026** · Die Pumpe versorgt die Talstation über ein Rohr. Im Gondelauftrag lassen dir 40 Läufer rund drei Minuten zum Ausprobieren. [Pumpe und lange Welle](TDD.md#kondensatpumpe) · [Spielstand](TDD.md#spielstand) · [Linux-Paket bauen](TDD.md#linux-paket)
+**Stand vom 27. Dezember 2026** · Die Raffinerie am Sattel verarbeitet die Gondelladungen zu Treibstoff. Im Gondelauftrag lassen dir 40 Läufer rund drei Minuten zum Ausprobieren. [Raffinerie](TDD.md#raffinerie) · [Pumpe und lange Welle](TDD.md#kondensatpumpe) · [Spielstand](TDD.md#spielstand) · [Linux-Paket bauen](TDD.md#linux-paket)
 
-**Spieltest · 4b Kondensatpumpe und Rohr**
+**Spieltest · 4c Raffinerie am Sattel**
+
+```bash
+/mnt/data_ssd/Unreal/Builds/Nachtschicht-4c/Linux/Nachtschicht.sh
+```
+
+1. Mit **1** und **2** A+B wählen, das Baupaket liegen lassen. Mit **K** zum Gondelauftrag wechseln und mit **Leertaste** die lange Welle starten. **U** schaltet vor dem Start auf die kurze Welle um.
+2. Nach 27 Sekunden kommen vier Behälter am Sattel an. Die Raffinerie nimmt zwei in Arbeit. Die anderen beiden stehen noch auf dem Anleger. Der goldene Ring zeigt den Fortschritt.
+3. Halte mit **K** die Seilbahn an. Unten in der Mitte siehst du, wie lange der Vorrat reicht. Bei Sekunde 35 und 43 steigt der Treibstoff jeweils um eins. Danach wartet die Raffinerie auf Nachschub.
+4. Starte die Seilbahn mit **K** wieder. Halte die Raffinerie mitten im nächsten Durchlauf mit **J** an. Die Gondel liefert weiter. Mit **P** schaltest du die Pumpe unabhängig davon ein und aus.
+5. Mit **F6** speichern, mit **J** weiterverarbeiten und mit **F7** laden. Die Raffinerie sollte wieder angehalten sein und dieselbe Restzeit anzeigen. **R** setzt den Versuch zurück. Für den Sieg zählen weiterhin die erste Lieferung innerhalb der Frist und die Verteidigung des Kerns.
+
+**Früherer Spieltest · 4b Kondensatpumpe und Rohr**
 
 ```bash
 /mnt/data_ssd/Unreal/Builds/Nachtschicht-4b/Linux/Nachtschicht.sh
@@ -239,9 +251,9 @@ Auf **Play** klicken und die Spielfläche fokussieren. WASD bewegt den Piloten r
 
 **Für den nächsten Kameratest** · Den vorhandenen Mausradzoom im Kampf ausprobieren. Die Grenzen so abstimmen, dass sich sowohl der Pilot als auch die entfernte Stellung gut beobachten lassen.
 
-**Vorschlag für 4c · Raffinerie am Sattel**
+**Vorschlag für 4d · Drohnenreserve**
 
-Die Raffinerie soll aus je zwei gelieferten Einheiten Kondensat eine Einheit Treibstoff herstellen. Bei unterbrochener Seilbahn soll sichtbar bleiben, wie lange der Vorrat am Sattel reicht.
+Vom Sattel aus eine Drohne zur Verteidigung der Rampe schicken. Ein Einsatz soll sechs Einheiten Treibstoff kosten und einschließlich Rückkehr 30 Sekunden dauern. Bei ausbleibendem Nachschub soll der Spieler erkennen, wie viele Einsätze noch möglich sind.
 
 **Erste spielerische Frage**  
 Kann ich vom anderen Ende der Schlucht aus zusehen, wie meine zwei Kanonen den Kern halten, während ich eine Probe nehme?
@@ -292,7 +304,8 @@ Jede Zeile ist ein möglicher Haltepunkt. Die Reihenfolge folgt den Abhängigkei
 |---|---|---|
 | ☑ | 4a · Erste Frachtgondel | Die Gondel fährt beladen zum Sattel und leer zurück. Beim Laden über der Schlucht bleibt die Fracht erhalten. |
 | ☑ | 4b · Kondensatpumpe und Rohr | Die Pumpe füllt das Lager der Talstation, hält bei vollem Puffer an und läuft nach der Abfahrt wieder an. |
-| ☐ | 4c · Raffinerie am Sattel (Vorschlag) | Die erste Ladung reicht für zwei Einheiten Treibstoff. |
+| ☑ | 4c · Raffinerie am Sattel | Die erste Ladung reicht für zwei Einheiten Treibstoff. Auch bei stehender Seilbahn ist die verbleibende Produktionszeit sichtbar. |
+| ☐ | 4d · Drohnenreserve (Vorschlag) | Eine Drohne startet mit sechs Einheiten Treibstoff und kehrt nach dem Einsatz zum Sattel zurück. |
 
 ## Danach
 

@@ -23,6 +23,10 @@ private:
     UPROPERTY()
     TObjectPtr<USceneComponent> Pulse;
     UPROPERTY()
+    TObjectPtr<USceneComponent> HeatRing;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> TankLevel;
+    UPROPERTY()
     TObjectPtr<USceneComponent> Car;
     UPROPERTY()
     TObjectPtr<USceneComponent> Freight;

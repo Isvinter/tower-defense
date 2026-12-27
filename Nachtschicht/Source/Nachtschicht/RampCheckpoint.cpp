@@ -10,7 +10,7 @@
 namespace
 {
     constexpr uint32 RampMagic = 0x4e535250;
-    constexpr uint32 RampVersion = 3;
+    constexpr uint32 RampVersion = 4;
     constexpr int32 MaxSaveBytes = 32768;
 
     // Reject oversized counts before allocating or indexing any data from disk.
@@ -145,6 +145,9 @@ void FRampCheckpoint::Serialize(FArchive& Ar, uint32 Version)
         for (auto& Mag : M.Magazines) Mag.SparesUsed = 0;
     }
     if (Ar.IsLoading()) M.bLongWave = Version>=3 && WaveSize==FRampMission::LongCount;
+    auto& Refinery = M.Gondola.Refinery;
+    if (Version>=4) Ar << Refinery.bPaused << Refinery.Remaining << Refinery.Fuel;
+    else Refinery = {}; // All previous deliveries are available for the first batch.
 }
 
 bool FRampCheckpoint::Valid() const
