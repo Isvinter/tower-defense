@@ -752,6 +752,39 @@ game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4b/Linux/Nachtschicht.sh
   -UseFixedTimeStep -fps=30 -ResumeGondolaTest -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
 ```
 
+<a id="raffinerie"></a>
+
+### 4c · Raffinerie am Sattel
+
+**Ablauf.** Im Gondelauftrag startet die Raffinerie automatisch mit der ersten Lieferung. Das Rezept folgt dem [Rechenbeispiel zur zweiten Nacht](GDD.md#rechenbeispiel-für-die-zweite-nacht). Für den Rampentest dauert jeder Durchlauf acht Sekunden, damit sich Vorrat und Produktionsfortschritt beobachten lassen. Der Tank beginnt leer. Der Treibstoff bleibt bis zum Wellenende im Lager. Die Siegbedingung aus 4b bleibt erhalten.
+
+| Zeit ohne Eingriff | Ereignis | Kondensat frei | In Arbeit | Treibstoff | Restlaufzeit ohne Nachschub |
+|---:|---|---:|---:|---:|---:|
+| 27 s | Vier Behälter kommen an | 2 | 2 | 0 | 16 s |
+| 35 s | Zweiter Durchlauf beginnt | 0 | 2 | 1 | 8 s |
+| 43 s | Lager leer | 0 | 0 | 2 | 0 s |
+| 47 s | Zweite Ladung kommt an | 2 | 2 | 2 | 16 s |
+
+**Unterbrechungen.** [FCondensateRefinery](Nachtschicht/Source/Nachtschicht/Gondola.h) reserviert bei jedem Start zwei Einheiten und schreibt beim Abschluss einen Treibstoff gut. **J** hält die Verarbeitung mit ihrer Restzeit an. **K** stoppt die Seilbahn und **P** schaltet die Pumpe. Auch wenn beide stillstehen, verarbeitet die Raffinerie den vorhandenen Vorrat. Bei einem Zeitschritt über die Ankunft hinweg steht die neue Fracht erst ab dem Entladezeitpunkt zur Verfügung.
+
+**Anzeige.** Die [Anlage](Nachtschicht/Source/Nachtschicht/FreightLine.cpp) zeigt bis zu acht freie Behälter am Anleger. Ein goldener Ring steigt während der Verarbeitung an der Kolonne auf. Der Tank zeigt die ersten 16 Einheiten Treibstoff. Das [HUD](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) zählt den gesamten Bestand und zeigt die verbleibende Produktionszeit aus laufendem Durchgang und freien Behältern. Die Abrechnung trennt insgesamt geliefertes Kondensat, freie und reservierte Mengen sowie fertigen Treibstoff.
+
+**Spielstand.** [Version 4](Nachtschicht/Source/Nachtschicht/RampCheckpoint.cpp) speichert Schalter, Restzeit und Treibstoff. Der freie Bestand ergibt sich aus der gelieferten Menge abzüglich reservierter und verbrauchter Einheiten. Beim Laden älterer Spielstände ist das bisher gelieferte Kondensat vollständig verfügbar. Der 945 Byte große Teststand aus 4b mit angehaltener Gondel lief im Editor bei 30 FPS bis zum Sieg.
+
+**Prüfläufe.** Die [Versorgungstests](Nachtschicht/Source/Nachtschicht/Tests/GondolaTest.cpp) prüfen unter anderem die exakten Übergaben bei 27, 35 und 43 Sekunden, zwei Lieferungen bei angehaltener Raffinerie und den Wiederanlauf. Im Feldtest hält **J** bei Sekunde 96 den sechsten Durchlauf an. Der Test speichert bei Sekunde 102, lässt die Raffinerie weiterlaufen und lädt bei Sekunde 104. Nach dem Laden sind fünf Treibstoff im Tank und die angehaltene Verarbeitung setzt nach **J** mit exakt der gespeicherten Restzeit fort.
+
+Alle 28 Projekttests bestanden mit NullRHI bei 60 FPS. Die drei Versorgungstests bestanden auch bei 120 FPS und im Linux-Paket mit Vulkan bei 1440 × 810 und 30 FPS. In allen Läufen verteidigte A+B den Kern mit 100 Punkten bis zum Sieg bei 172,367 Sekunden. Von 36 geförderten Einheiten lagen acht im Tal. Von den 28 gelieferten Einheiten waren 24 zu zwölf Treibstoff verarbeitet, zwei in Arbeit und zwei frei.
+
+Beim ersten Neustart fehlte die Abschlussmeldung im Log. Ein erneuter Linux-Start mit Screenshots lud den 961 Byte großen Spielstand über der Schlucht und bestätigte dieselbe erste Ankunft bei 44,567 Sekunden, dieselben Endbestände und den Sieg.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4c/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -ResumeGondolaTest -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

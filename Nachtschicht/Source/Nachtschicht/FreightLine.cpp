@@ -17,6 +17,9 @@ namespace
     const FVector Well = LowerDock+FVector(-1190,620,0);
     const FVector Outlet = Well+FVector(0,0,96);
     const FVector Intake = LowerDock+FVector(-436,76,96);
+    const FVector Plant = UpperDock+FVector(-810,470,0);
+    const FVector Still = Plant+FVector(-146,94,0);
+    const FVector Tank = Plant+FVector(146,-94,0);
     FVector Suspension(double T)
     {
         return FMath::Lerp(LowerDock,UpperDock,T)+FVector(0,0,CableHeight-4.*150.*T*(1.-T));
@@ -115,8 +118,31 @@ AFreightLine::AFreightLine()
     Pulse = Group(TEXT("Flow"),GetRootComponent(),Outlet);
     Part(Batch(TEXT("Condensate"),Pulse,Blue.Object,true),{0,0,0},{102,102,128},PipeRotation);
 
-    // Each bay holds four bottles. They travel as a group but arrive at
-    // the valley one by one, so only the lower bays need individual meshes.
+    // A band climbs the column as the batch heats. The adjacent tank shows
+    // the first sixteen units of fuel, enough for the standard long wave.
+    Part(Frame,Plant-FVector(0,0,1240),{603,470,2300});
+    Part(Deck,Plant-FVector(0,0,45),{710,550,90});
+    Beam(Frame,UpperDock+FVector(-345,203,-65),Plant+FVector(200,-91,-65),88.);
+    const FVector Feed = Plant+FVector(195,126,32);
+    Beam(Lights,UpperDock+FVector(-345,203,32),Feed,33.);
+    Beam(Lights,Feed,Still+FVector(0,0,32),33.);
+    Part(Barrel,Still+FVector(0,0,260),{218,218,520});
+    for (double Z : {49.,155.,261.,367.,473.})
+        Part(Hubs,Still+FVector(0,0,Z),{240,240,23});
+    Part(Brass,Still+FVector(0,0,534),{194,194,44});
+    const FVector Elbow = Tank+FVector(0,0,545);
+    Beam(Trim,Still+FVector(0,0,545),Elbow,44.);
+    Beam(Trim,Elbow,Tank+FVector(0,0,378),44.);
+    Part(Barrel,Tank+FVector(0,0,206),{210,210,362});
+    for (double Z : {34.,372.})
+        Part(Hubs,Tank+FVector(0,0,Z),{292,292,52});
+    HeatRing = Group(TEXT("BatchHeat"),GetRootComponent(),Still);
+    Part(Batch(TEXT("HeatBand"),HeatRing,Gold.Object,true),{0,0,0},{263,263,65});
+    TankLevel = Group(TEXT("TankLevel"),GetRootComponent(),Tank+FVector(0,0,60));
+    Part(Batch(TEXT("Fuel"),TankLevel,Gold.Object,true),{0,0,143},{258,258,286});
+
+    // The gondola carries a full load. Each rack changes independently as
+    // the pipe fills it or the refinery draws pairs of bottles.
     auto Slot = [](int32 I) { return FVector(I<2 ? -51 : 51,I%2 ? 56 : -56,0); };
     auto Canisters = [&](FString Id, USceneComponent* Parent, FVector At, int32 Count = FGondola::Load)
     {
@@ -163,12 +189,10 @@ AFreightLine::AFreightLine()
             // on its near side so the portal cannot hide the first delivery.
             const FVector Bay = Dock+(End ? FVector(337,Side*151.,0) : FVector(Side*327.,0,0));
             Part(Deck,Bay+FVector(0,0,23),{242,263,46});
-            const int32 Groups = End ? 1 : FGondola::Load;
-            for (int32 I=0; I<Groups; ++I)
+            for (int32 I=0; I<FGondola::Load; ++I)
             {
                 const FString Id = FString::Printf(TEXT("Rack%d"),Stock.Num());
-                const FVector Base = Bay+FVector(0,0,46)+(End ? FVector::ZeroVector : Slot(I));
-                Stock.Add(Canisters(Id,GetRootComponent(),Base,End ? FGondola::Load : 1));
+                Stock.Add(Canisters(Id,GetRootComponent(),Bay+FVector(0,0,46)+Slot(I),1));
             }
             Part(Frame,Dock+FVector(Side*74.,Back*92.,CableHeight),{36,212,31});
             Part(Hubs,Dock+FVector(Side*74.,Back*155.,CableHeight+18),{114,114,52},{90,0,0});
@@ -227,10 +251,15 @@ void AFreightLine::Present(const FGondola& Ride)
     for (USceneComponent* Wheel : Wheels)
         Wheel->SetRelativeRotation(FRotator(0,0,FMath::RadiansToDegrees(T*FVector::Distance(LowerDock,UpperDock)/40.)));
     if (Freight->IsVisible()!=Ride.Outbound()) Freight->SetVisibility(Ride.Outbound(),true);
+    const auto& R = Ride.Refinery;
+    const bool bHot = R.Remaining>0.;
+    if (HeatRing->IsVisible()!=bHot) HeatRing->SetVisibility(bHot,true);
+    if (bHot) HeatRing->SetRelativeLocation(Still+FVector(0,0,61.+402.*R.Progress()));
+    if (TankLevel->IsVisible()!=(R.Fuel>0)) TankLevel->SetVisibility(R.Fuel>0,true);
+    if (R.Fuel>0) TankLevel->SetRelativeScale3D(FVector(1.,1.,FMath::Min(1.,R.Fuel/16.)));
     for (int32 I=0; I<Stock.Num(); ++I)
     {
-        // The two summit racks show the last two loads. Older loads are in storage.
-        const bool bFilled = I<Ride.Capacity ? I<Ride.Valley() : I-Ride.Capacity<Ride.Summit()/Ride.Load;
+        const bool bFilled = I<Ride.Capacity ? I<Ride.Valley() : I-Ride.Capacity<Ride.SummitStock();
         if (Stock[I]->IsVisible()!=bFilled) Stock[I]->SetVisibility(bFilled,true);
     }
 }

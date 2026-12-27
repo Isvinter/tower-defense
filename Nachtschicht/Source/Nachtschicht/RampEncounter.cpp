@@ -141,6 +141,7 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
         InputComponent->BindKey(EKeys::U, IE_Pressed, this, &ARampEncounter::ToggleWaveLength);
         InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ARampEncounter::ToggleGondola);
+        InputComponent->BindKey(EKeys::J, IE_Pressed, this, &ARampEncounter::ToggleRefinery);
         InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ARampEncounter::ToggleConveyor);
         InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ARampEncounter::ToggleLoad);
         InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ARampEncounter::ToggleRouting);
@@ -532,6 +533,12 @@ const AFreightLine* ARampEncounter::GetFreightLine() const
 void ARampEncounter::ToggleWaveLength()
 {
     if (Phase==ERampPhase::Ready && !bDrill) Mission.bLongWave = !Mission.bLongWave;
+}
+
+void ARampEncounter::ToggleRefinery()
+{
+    auto& Plant = Mission.Gondola.Refinery;
+    if (IsRunning() && Mission.Gondola.bEnabled) Plant.bPaused = !Plant.bPaused;
 }
 
 void ARampEncounter::ToggleGondola()
