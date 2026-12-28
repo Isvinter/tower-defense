@@ -141,6 +141,8 @@ void ARampEncounter::BeginPlay()
         InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARampEncounter::Interact);
         InputComponent->BindKey(EKeys::U, IE_Pressed, this, &ARampEncounter::ToggleWaveLength);
         InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ARampEncounter::ToggleGondola);
+        InputComponent->BindKey(EKeys::J, IE_Pressed, this, &ARampEncounter::ToggleRefinery);
+        InputComponent->BindKey(EKeys::X, IE_Pressed, this, &ARampEncounter::LaunchReserve);
         InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ARampEncounter::ToggleConveyor);
         InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ARampEncounter::ToggleLoad);
         InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ARampEncounter::ToggleRouting);
@@ -534,6 +536,42 @@ void ARampEncounter::ToggleWaveLength()
     if (Phase==ERampPhase::Ready && !bDrill) Mission.bLongWave = !Mission.bLongWave;
 }
 
+void ARampEncounter::LaunchReserve()
+{
+    if (IsRunning()) Mission.Gondola.LaunchDrone();
+}
+
+void ARampEncounter::FireReserve()
+{
+    auto& D = Mission.Gondola.Reserve;
+    if (!D.Defending() || D.Cooldown>0. || !Core.Health) return;
+    const FVector Origin = GetActorTransform().TransformPosition(D.Muzzle());
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(ReserveSight),false,this);
+    Query.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(this,0));
+    // Launch order is preserved on both approaches. Take the first visible threat.
+    for (int32 I=0; I<Launched; ++I)
+    {
+        auto& Enemy = *Runners[I].Actor;
+        if (!Enemy.IsAlive()) continue;
+        const FVector Aim = Enemy.GetAimPoint();
+        if (FVector::DistSquared(Origin,Aim)>FMath::Square(D.Range) ||
+            GetWorld()->LineTraceTestByChannel(Origin,Aim,ECC_Visibility,Query)) continue;
+        D.Aim = GetActorTransform().InverseTransformPosition(Aim);
+        D.Cooldown = D.FireInterval;
+        ++D.Shots;
+        Enemy.ApplyHit(D.Damage);
+        if (!Enemy.IsAlive()) ++D.Kills;
+        FreightLine->PlayShot(Origin);
+        return;
+    }
+}
+
+void ARampEncounter::ToggleRefinery()
+{
+    auto& Plant = Mission.Gondola.Refinery;
+    if (IsRunning() && Mission.Gondola.bEnabled) Plant.bPaused = !Plant.bPaused;
+}
+
 void ARampEncounter::ToggleGondola()
 {
     auto& Ride = Mission.Gondola;
@@ -816,6 +854,7 @@ void ARampEncounter::StepWave(float Seconds)
     }
     UpdatePoses(Seconds);
     if (Pilot && Core.Health) Pilot->StepCannon(Seconds);
+    if (Mission.Gondola.bEnabled) FireReserve();
     for (int32 Site : Built)
     {
         AAutocannon* Gun = Turrets[Site];

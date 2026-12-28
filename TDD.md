@@ -752,6 +752,70 @@ game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4b/Linux/Nachtschicht.sh
   -UseFixedTimeStep -fps=30 -ResumeGondolaTest -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
 ```
 
+<a id="raffinerie"></a>
+
+### 4c · Raffinerie am Sattel
+
+**Ablauf.** Im Gondelauftrag startet die Raffinerie automatisch mit der ersten Lieferung. Das Rezept folgt dem [Rechenbeispiel zur zweiten Nacht](GDD.md#rechenbeispiel-für-die-zweite-nacht). Für den Rampentest dauert jeder Durchlauf acht Sekunden, damit sich Vorrat und Produktionsfortschritt beobachten lassen. Der Tank beginnt leer. Der Treibstoff bleibt bis zum Wellenende im Lager. Die Siegbedingung aus 4b bleibt erhalten.
+
+| Zeit ohne Eingriff | Ereignis | Kondensat frei | In Arbeit | Treibstoff | Restlaufzeit ohne Nachschub |
+|---:|---|---:|---:|---:|---:|
+| 27 s | Vier Behälter kommen an | 2 | 2 | 0 | 16 s |
+| 35 s | Zweiter Durchlauf beginnt | 0 | 2 | 1 | 8 s |
+| 43 s | Lager leer | 0 | 0 | 2 | 0 s |
+| 47 s | Zweite Ladung kommt an | 2 | 2 | 2 | 16 s |
+
+**Unterbrechungen.** [FCondensateRefinery](Nachtschicht/Source/Nachtschicht/Gondola.h) reserviert bei jedem Start zwei Einheiten und schreibt beim Abschluss einen Treibstoff gut. **J** hält die Verarbeitung mit ihrer Restzeit an. **K** stoppt die Seilbahn und **P** schaltet die Pumpe. Auch wenn beide stillstehen, verarbeitet die Raffinerie den vorhandenen Vorrat. Bei einem Zeitschritt über die Ankunft hinweg steht die neue Fracht erst ab dem Entladezeitpunkt zur Verfügung.
+
+**Anzeige.** Die [Anlage](Nachtschicht/Source/Nachtschicht/FreightLine.cpp) zeigt bis zu acht freie Behälter am Anleger. Ein goldener Ring steigt während der Verarbeitung an der Kolonne auf. Der Tank zeigt die ersten 16 Einheiten Treibstoff. Das [HUD](Nachtschicht/Source/Nachtschicht/RampHUD.cpp) zählt den gesamten Bestand und zeigt die verbleibende Produktionszeit aus laufendem Durchgang und freien Behältern. Die Abrechnung trennt insgesamt geliefertes Kondensat, freie und reservierte Mengen sowie fertigen Treibstoff.
+
+**Spielstand.** [Version 4](Nachtschicht/Source/Nachtschicht/RampCheckpoint.cpp) speichert Schalter, Restzeit und Treibstoff. Der freie Bestand ergibt sich aus der gelieferten Menge abzüglich reservierter und verbrauchter Einheiten. Beim Laden älterer Spielstände ist das bisher gelieferte Kondensat vollständig verfügbar. Der 945 Byte große Teststand aus 4b mit angehaltener Gondel lief im Editor bei 30 FPS bis zum Sieg.
+
+**Prüfläufe.** Die [Versorgungstests](Nachtschicht/Source/Nachtschicht/Tests/GondolaTest.cpp) prüfen unter anderem die exakten Übergaben bei 27, 35 und 43 Sekunden, zwei Lieferungen bei angehaltener Raffinerie und den Wiederanlauf. Im Feldtest hält **J** bei Sekunde 96 den sechsten Durchlauf an. Der Test speichert bei Sekunde 102, lässt die Raffinerie weiterlaufen und lädt bei Sekunde 104. Nach dem Laden sind fünf Treibstoff im Tank und die angehaltene Verarbeitung setzt nach **J** mit exakt der gespeicherten Restzeit fort.
+
+Alle 28 Projekttests bestanden mit NullRHI bei 60 FPS. Die drei Versorgungstests bestanden auch bei 120 FPS und im Linux-Paket mit Vulkan bei 1440 × 810 und 30 FPS. In allen Läufen verteidigte A+B den Kern mit 100 Punkten bis zum Sieg bei 172,367 Sekunden. Von 36 geförderten Einheiten lagen acht im Tal. Von den 28 gelieferten Einheiten waren 24 zu zwölf Treibstoff verarbeitet, zwei in Arbeit und zwei frei.
+
+Beim ersten Neustart fehlte die Abschlussmeldung im Log. Ein erneuter Linux-Start mit Screenshots lud den 961 Byte großen Spielstand über der Schlucht und bestätigte dieselbe erste Ankunft bei 44,567 Sekunden, dieselben Endbestände und den Sieg.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4c/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -ResumeGondolaTest -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
+```
+
+<a id="drohnenreserve"></a>
+
+### 4d · Drohnenreserve
+
+**Einsatz.** Im Gondelauftrag steht eine Kampfdrohne neben der Bergstation bereit. Mit **X** schickt der Spieler sie zur Rampe. Der Tank enthält zum Start sechs Einheiten Treibstoff wie im [Rechenbeispiel zur zweiten Nacht](GDD.md#rechenbeispiel-für-die-zweite-nacht). Ein Flug kostet sechs Einheiten einschließlich Rückkehr. Solange die Drohne unterwegs ist oder der Tank weniger als sechs Einheiten enthält, bleibt ein weiterer Startbefehl wirkungslos. Die Baudrohne für die Mauer hat weiterhin ihren eigenen Auftrag.
+
+| Zeit ab Start | Verhalten |
+|---|---|
+| 0 bis 3 s | Der Tank gibt den Treibstoff ab. Die Drohne steigt auf und fliegt zur Rampe. |
+| 3 bis 27 s | Die Drohne schwebt über der Stellung und schießt bei freier Sicht auf den vordersten erreichbaren Gegner. |
+| 27 bis 30 s | Die Drohne stellt das Feuer ein und kehrt zum Sattel zurück. |
+| Ab 30 s | Sobald genügend Treibstoff im Tank ist, kann der Spieler erneut starten. |
+
+**Versorgung.** [FDroneReserve](Nachtschicht/Source/Nachtschicht/DroneReserve.h) zählt die Starts. Der Tankinhalt ergibt sich aus Startreserve und hergestelltem Treibstoff abzüglich sechs Einheiten pro Start. Damit bleibt die Kondensatbilanz der Raffinerie auch nach einem Verbrauch nachvollziehbar. Ohne Unterbrechung entstehen um Sekunde 35, 43, 55, 63, 75 und 83 die ersten sechs Einheiten. Nach dem ersten Flug reicht die dritte verarbeitete Lieferung für einen weiteren Start. Das HUD zeigt die Zahl der noch finanzierbaren Starts und während des Flugs die Zeit bis zur Landung.
+
+**Kampf.** [ARampEncounter](Nachtschicht/Source/Nachtschicht/RampEncounter.cpp) prüft im festen Kampfschritt die Reichweite von 39 Metern und die Sichtlinie vom Geschütz aus. Ein Treffer verursacht zehn Schaden. Zwischen zwei Schüssen liegen mindestens 0,75 Sekunden. Die Drohne benötigt keine Turmmagazine. [AFreightLine](Nachtschicht/Source/Nachtschicht/FreightLine.cpp) stellt den Landeplatz, die Flugbahn, die Triebwerke und die Schüsse dar. Die Abrechnung führt Treffer und Abschüsse der Drohne getrennt von den Pilotentreffern auf.
+
+**Spielstand.** [Version 5](Nachtschicht/Source/Nachtschicht/RampCheckpoint.cpp) speichert die Zahl der Flüge, Treffer und Abschüsse sowie die verbleibende Flugzeit, die Schusspause und den letzten Zielpunkt. Die Position folgt aus der Flugzeit. Beim Laden wird der laufende Flug ohne erneute Abbuchung fortgesetzt. Ältere Gondelspielstände beginnen mit ungenutzter Startreserve und behalten die bisherige Produktion.
+
+**Prüfläufe.** Die [Versorgungstests](Nachtschicht/Source/Nachtschicht/Tests/GondolaTest.cpp) prüfen die Flugphasen bei stillstehender Versorgung, die Ablehnung eines zweiten Starts während des Flugs und den Start mit dem sechsten produzierten Treibstoff. Im Feldtest startet die Drohne nach 33 Sekunden. Der Test hält die beladene Gondel über der Schlucht an und speichert während der Verteidigung. Nach dem Laden prüft er Position, Restzeit, Treffer und Schusspause. Nach dem ersten Rückflug reichen die zwei hergestellten Einheiten noch nicht für einen neuen Start. Bei Sekunde 108 startet die Drohne erneut und bei Sekunde 138 ist sie zurück.
+
+Alle 29 Projekttests bestanden mit NullRHI bei 60 FPS. Die vier Versorgungstests bestanden auch bei 120 FPS und im Linux-Paket mit Vulkan bei 1440 × 810 und 30 FPS. Nach einem Neustart lud das Linux-Spiel den 1013 Byte großen Spielstand während des ersten Flugs. In allen Läufen erzielte die Drohne in zwei Einsätzen 15 Treffer und einen Abschuss. Der Kern hatte bei Wellenende nach 172,508 Sekunden noch 100 Punkte. Die Raffinerie produzierte zwölf Einheiten Treibstoff. Zusammen mit der Startreserve blieben nach zwei Flügen sechs Einheiten im Tank.
+
+```bash
+game=/mnt/data_ssd/Unreal/Builds/Nachtschicht-4d/Linux/Nachtschicht.sh
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply;Quit"
+"$game" -RenderOffScreen -ResX=1440 -ResY=810 -unattended -nosound -noanalytics \
+  -UseFixedTimeStep -fps=30 -ResumeGondolaTest -GondolaScreenshots -ExecCmds="Automation RunTests Nachtschicht.Supply.Gondola;Quit"
+```
+
 ### Speicheraufteilung
 
 | Ort | Empfohlener Inhalt |

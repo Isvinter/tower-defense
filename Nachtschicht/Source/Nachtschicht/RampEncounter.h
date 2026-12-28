@@ -91,7 +91,7 @@ struct FRampMission
     bool HasSample() const { return Scan >= Duration; }
     bool ObjectiveDone() const
     {
-        if (Gondola.bEnabled) return Gondola.Summit()>0;
+        if (Gondola.bEnabled) return Gondola.Delivered()>0;
         return bOutpost ? StationAt > 0. : HasSample();
     }
     bool ChoosingSite() const { return bOutpost && HasSample() && !BuildStartedAt; }
@@ -283,6 +283,9 @@ private:
     void Interact();
     void ToggleWaveLength();
     void ToggleGondola();
+    void ToggleRefinery();
+    void LaunchReserve();
+    void FireReserve();
     void ToggleConveyor();
     void ToggleLoad();
     void ToggleRouting();

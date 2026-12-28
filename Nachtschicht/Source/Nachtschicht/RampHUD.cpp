@@ -596,13 +596,17 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
     const bool bFreight = Trial.GetResult()->Mission.Gondola.bEnabled ||
         (Previous.IsSet() && Previous->Mission.Gondola.bEnabled);
     const float FreightRow = StationRow + (bStation ? 250.f : 0.f);
-    const float Height = (FreightRow - 14.f + (bFreight ? 50.f : 0.f))*S;
+    const float Height = (FreightRow - 14.f + (bFreight ? 150.f : 0.f))*S;
     DrawRect(Panel, Left, 22*S, Width, Height);
     DrawRect(Ice, Left, 22*S, 3*S, Height);
     if (bFreight)
     {
-        Label(TEXT("Kondensat oben"),17,FreightRow,Ice);
+        Label(TEXT("Kondensat geliefert"),17,FreightRow,Ice);
         Label(TEXT("In der Gondel"),17,FreightRow+25,Muted);
+        Label(TEXT("Frei / in Arbeit"),17,FreightRow+50,Muted);
+        Label(TEXT("Hergestellt / Tank"),17,FreightRow+75,Amber);
+        Label(TEXT("Drohnenflüge"),17,FreightRow+100,Ice);
+        Label(TEXT("Treffer / Abschüsse"),17,FreightRow+125,Muted);
     }
     if (bWalls) Label(TEXT("Mauer"), 17, 325, Muted);
     if (bStation)
@@ -638,8 +642,13 @@ void ARampHUD::DrawResults(const ARampEncounter& Trial, float S, float FontScale
         Label(M.HasSample() ? Time(M.SampleAt) : FString(M.Gondola.bEnabled ? TEXT("–") : TEXT("fehlt")), X, 125, Tint);
         if (bFreight && M.Gondola.bEnabled)
         {
-            Label(FString::FromInt(M.Gondola.Summit()),X,FreightRow,bCurrent ? Ice : Tint);
+            Label(FString::FromInt(M.Gondola.Delivered()),X,FreightRow,bCurrent ? Ice : Tint);
             Label(FString::FromInt(M.Gondola.Cargo()),X,FreightRow+25,Tint);
+            Label(FString::Printf(TEXT("%d / %d"),M.Gondola.SummitStock(),M.Gondola.Refinery.InProcess()),X,FreightRow+50,Tint);
+            Label(FString::Printf(TEXT("%d / %d"),M.Gondola.Refinery.Fuel,M.Gondola.TankFuel()),X,FreightRow+75,bCurrent ? Amber : Tint);
+            const auto& D = M.Gondola.Reserve;
+            Label(FString::FromInt(D.Flights),X,FreightRow+100,bCurrent ? Ice : Tint);
+            Label(FString::Printf(TEXT("%d / %d"),D.Shots,D.Kills),X,FreightRow+125,Tint);
         }
         Label(Wave.bDefenseEnabled ? FString::Printf(TEXT("%d / %d"), Wave.GateCoverage, ARampEncounter::Budget)
                                     : FString(TEXT("Türme aus")), X, 150, Tint);
@@ -875,7 +884,7 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         const auto& Ride = Mission.Gondola;
         const float X = Canvas->SizeX - 346*S;
         const FLinearColor Tint = Ride.bPaused ? Amber : Ice;
-        const float H = bReady ? 146 : 321;
+        const float H = bReady ? 177 : 321;
         DrawRect(Panel,X,22*S,324*S,H*S);
         DrawRect(Tint,X,22*S,3*S,H*S);
         auto Row = [&](const FString& Value, float Y, FLinearColor Ink)
@@ -885,9 +894,10 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         Row(TEXT("KONDENSAT    /    SEILBAHN"),36,Tint);
         if (bReady)
         {
-            Row(TEXT("Pumpgrund zum Sattel"),66,Text);
+            Row(TEXT("Sattel    ·    2 Kondensat → 1 Treibstoff"),66,Text);
             Row(FString::Printf(TEXT("1 Ladung in %d s und Kern halten"),int32(Mission.Deadline())),95,Text);
-            Row(TEXT("[K]   Zurück zum Probenauftrag"),125,Amber);
+            Row(TEXT("[X]   Drohne im Kampf    ·    30 s"),125,Ice);
+            Row(TEXT("[K]   Zurück zum Probenauftrag"),155,Amber);
             return;
         }
         if (Pilot && Pilot->IsOverview())
@@ -917,7 +927,7 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
         DrawRect(Muted,X+19*S,99*S,282*S,2*S);
         DrawRect(Tint,X+(14+280*(1.-Ride.Position()))*S,94*S,12*S,12*S);
         Row(FString::Printf(TEXT("Sattel   %d       Gondel   %d       Tal   %d"),
-            Ride.Summit(),Ride.Cargo(),Ride.Valley()),119,Text);
+            Ride.SummitStock(),Ride.Cargo(),Ride.Valley()),119,Text);
         Row(bDone ? TEXT("Geliefert   ·   Kern verteidigen") :
             FString::Printf(TEXT("Lieferfrist    ·    noch %d s"),int32(FMath::CeilToInt(Seconds))),151,bDone ? Green : Color);
         Row(Ride.bPaused ? TEXT("[K]   Seilbahn starten") : TEXT("[K]   Seilbahn anhalten"),179,Amber);
@@ -938,6 +948,50 @@ void ARampHUD::DrawMission(const ARampEncounter& Trial, float S, float FontScale
             if (Fraction>0) DrawRect(I<Ride.Valley() ? Ice : Amber,Start,276*S,Fraction*32*S,9*S);
         }
         Row(Ride.bPumpOff ? TEXT("[P]   Pumpe einschalten") : TEXT("[P]   Pumpe ausschalten"),302,PumpTint);
+
+        const auto& R = Ride.Refinery;
+        const float Left = Canvas->SizeX*.5f-336*S;
+        auto PlantRow = [&](const FString& Value, float Y, FLinearColor Ink)
+        {
+            DrawText(Value,Ink,Left+18*S,Y*S,Font,FontScale);
+        };
+        DrawRect(Panel,Left,566*S,420*S,122*S);
+        DrawRect(Amber,Left,566*S,3*S,122*S);
+        PlantRow(TEXT("RAFFINERIE    /    SATTEL"),577,Amber);
+        DrawText(FString::Printf(TEXT("Treibstoff   %d"),Ride.TankFuel()),Amber,Left+282*S,577*S,Font,FontScale);
+        PlantRow(FString::Printf(TEXT("Lager   %d       In Arbeit   %d       Vorrat für %.1f s"),
+            Ride.SummitStock(),R.InProcess(),Ride.SupplySeconds()).Replace(TEXT("."),TEXT(",")),603,Text);
+        DrawRect(FLinearColor(.08,.14,.18),Left+18*S,631*S,384*S,8*S);
+        if (R.Progress()>0.) DrawRect(Amber,Left+18*S,631*S,384*S*R.Progress(),8*S);
+        const FString Status = R.bPaused ? TEXT("Angehalten") : R.Remaining>0. ?
+            FString::Printf(TEXT("+1 Treibstoff in %.1f s"),R.Remaining).Replace(TEXT("."),TEXT(",")) :
+            TEXT("Wartet auf Kondensat");
+        PlantRow(Status,651,R.bPaused ? Muted : Text);
+        DrawText(R.bPaused ? TEXT("[J]   Einschalten") : TEXT("[J]   Anhalten"),
+            Amber,Left+267*S,651*S,Font,FontScale);
+        const auto& D = Ride.Reserve;
+        const int32 Flights = Ride.TankFuel()/D.Cost;
+        const float Hangar = Left+430*S;
+        const FLinearColor Light = D.Flying() || Flights ? Ice : Muted;
+        DrawRect(Panel,Hangar,566*S,242*S,122*S);
+        DrawRect(Light,Hangar,566*S,3*S,122*S);
+        auto DroneRow = [&](const FString& Value, float Y, FLinearColor Ink)
+        {
+            DrawText(Value,Ink,Hangar+16*S,Y*S,Font,FontScale);
+        };
+        DroneRow(TEXT("DROHNENRESERVE"),577,Light);
+        DroneRow(FString::Printf(TEXT("Starts   %d    ·    je %d Treibstoff"),Flights,D.Cost),603,Text);
+        DrawRect(FLinearColor(.08,.14,.18),Hangar+16*S,631*S,210*S,8*S);
+        const double Level = D.Flying() ? D.Remaining/D.Duration : FMath::Min(1.,double(Ride.TankFuel())/D.Cost);
+        if (Level>0.) DrawRect(D.Flying() ? Ice : Amber,Hangar+16*S,631*S,210*S*Level,8*S);
+        if (D.Flying())
+        {
+            const TCHAR* PhaseName = D.Defending() ? TEXT("Verteidigt") : D.Remaining<=D.Travel ?
+                TEXT("Rückflug") : TEXT("Anflug");
+            DroneRow(FString::Printf(TEXT("%s    ·    %.1f s"),PhaseName,D.Remaining).Replace(TEXT("."),TEXT(",")),651,Ice);
+        }
+        else DroneRow(Flights ? TEXT("[X]   Starten    ·    30 s") :
+            FString::Printf(TEXT("Noch %d Treibstoff nötig"),D.Cost-Ride.TankFuel()),651,Light);
         return;
     }
     if (Mission.StationAt)
